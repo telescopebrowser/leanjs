@@ -228,6 +228,13 @@ def fpPerf (g : EnvId) (R A : ObjId) : Footprint :=
   ⟨[(g, "mightHavePendingSyncWork"), (g, "didScheduleMicrotask"), (g, "isFlushingWork")],
     (ReactSchedTaskRoot.fp R A).props, false⟩
 
+/-- Everything the click's microtask writes from its start: before the work (`fpPre`), `processRootScheduleInMicrotask`'s
+locals (record `e`) and flag, the work (`fpP`) and the flag the flush sets. What the click leaves untouched, for the
+invariant across clicks, is outside it. -/
+def fpClick (g e : EnvId) (R A : ObjId) (fpP : Footprint) : Footprint :=
+  ((fpPre g R A).union ⟨[(g, "mightHavePendingSyncWork"), (e, "nextLanes"), (e, "prev"), (e, "root")], [], false⟩).union
+    ⟨(g, JSStr.ofString "isFlushingWork") :: fpP.binds, fpP.props, fpP.jobs⟩
+
 /-- What the task scheduling leaves on the root: its expiration time, callback priority and node, writable. -/
 def SchedOut (w : State) (R A : ObjId) : Prop :=
   (∃ v e c, (w.objEntry A).props.get? (.str "1") = some (.data v true e c)) ∧
@@ -348,7 +355,8 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
     (hfpC : (d.env, JSStr.ofString "currentEventTransitionLane") ∉ fpP.binds)
     (hfpO : fpP.props.all (fun q => q.1 != fG) = true) (hHI : HI h) :
     WP eng answer (m + 3) h (callImpl eng (.obj fo) t #[]) s fun v w h' =>
-      v = .undefined ∧ (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧ HI h' := by
+      v = .undefined ∧ ((∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧
+        Frame (fpClick d.env s.envs.size R A fpP) s w) ∧ HI h' := by
   have hne : d.env ≠ s.envs.size := Nat.ne_of_lt hG
   -- (before the work: objects as they were through `fpA`)
   have objA : ∀ {w : State}, Frame (ReactProcessRoot.fpA d.env) s w → ∀ {o : ObjId}, o < s.heap.size →
@@ -356,7 +364,8 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
   refine wp_mono (ReactProcessRoot.call_spec (n := m + 2) (L := F64.fin false 4503599627370496 (-51))
     (fpT := ReactSchedTaskRoot.fp R A) (fpF := ⟨(d.env, JSStr.ofString "isFlushingWork") :: fpP.binds, fpP.props, fpP.jobs⟩)
     (kF := kP + 200) (P := fun w _ => Frame (fpPre d.env R A) s w ∧ SchedOut w R A)
-    (Q := fun x _ => ∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x)
+    (Q := fun x _ => (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) ∧
+      Frame (fpClick d.env s.envs.size R A fpP) s x)
     hlt hk (by omega) hcode hcls hmode hG hGe hGM hGMm hGMv hGD hGDm hGDv hGC hGCv hGF hGFv hGN hGNv hGT hGTv hGP0
     hGP0v hGL hGLv hNo hNk hTo hTk hLo hLk hR hRk hRn (by decide) (by decide) ?now ?task
     (by simp [ReactSchedTaskRoot.fp]) (by simp [ReactSchedTaskRoot.fp]) (by simp [ReactSchedTaskRoot.fp])
@@ -481,7 +490,9 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact absurd hq' (Nat.lt_irrefl _) | simp | (simp only [] at hq'; omega)
     case post =>
       intro v w' h' ⟨_, hFr, hfu', ⟨w3, h3, hPu, hF3⟩, hHI'⟩
-      refine ⟨by rw [hLenv] at hFr; exact hFr, by omega, ⟨w3, h3, w.envs.size, hPu, ?_⟩, hHI'⟩
+      rw [hLenv] at hFr
+      -- (and the frame from the microtask's start: before the work, the locals, the work)
+      refine ⟨hFr, by omega, ⟨⟨w3, h3, w.envs.size, hPu, ?_⟩, frame_restore (frame_trans hFs hFr) s⟩, hHI'⟩
       rw [hLenv] at hF3
       exact frame_restore hF3 s
 
@@ -643,9 +654,11 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hfpC : (d.env, JSStr.ofString "currentEventTransitionLane") ∉ fpP.binds)
     (hfpO : fpP.props.all (fun q => q.1 != fG) = true) (hHI : HI h) :
     WP eng answer (m + 4) h (callImpl eng (.obj c) .undefined #[]) s fun v w _ =>
-      v = .undefined ∧ ∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w := by
+      v = .undefined ∧ (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧
+        ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s w := by
   refine wp_mono (ReactMicrotask.call_spec (n := m + 3)
-    (Q := fun x _ => ∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) hcb (by omega) hG hGe hGX hGXv hec
+    (Q := fun x _ => (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) ∧
+      ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s x) hcb (by omega) hG hGe hGX hGXv hec
     hGPRS hGPRSv hlt hk ?spec hHI) fun v w h' ⟨hv, hq⟩ => ⟨hv, hq⟩
   case spec =>
   intro w h1 hF hHI1 hfu
@@ -653,7 +666,8 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hClock := fun w' hF' => hClock w' (by simpa [Footprint.union] using frame_trans hF hF'))
     (hPerf := fun w' h2 hF' hHI2 hMF hfu' => hPerf w' h2 (by simpa [Footprint.union] using frame_trans hF hF') hHI2 hMF (by omega))
     (hHI := hHI1))
-    fun v w' h' ⟨_, ⟨w2, h2, e2, hPu, hF2⟩, _⟩ => ⟨w2, h2, e2, hPu, frame_restore hF2 s⟩
+    fun v w' h' ⟨_, ⟨⟨w2, h2, e2, hPu, hF2⟩, hFc⟩, _⟩ =>
+      ⟨⟨w2, h2, e2, hPu, frame_restore hF2 s⟩, _, frame_restore (frame_trans hF hFc) s⟩
 
 end
 

@@ -1,0 +1,101 @@
+import JSProofs.FactsForm
+
+/-!
+# What a click carries to the next (`#carry_report T`)
+
+For a theorem `T` whose premises are start facts (`Facts.holds L s`, as `facts_top` declares them) and whose conclusion
+states frames between the states it names: the frames are collected (through `∧`, `∃`, `λ`, `WP` posts and `…Post`
+abbreviations), a path of them from `s` to the post's state composed, and `L` carried through it. The facts kept hold
+after the run by the frame alone; the others, by kind, are what the run's post must give back for an invariant that
+holds again (or facts on objects the carry cannot tell from the footprint's). A diagnostic: run it in a scratch file,
+`import JSProofs.ReactTopMicro` and `#carry_report microtask_top`.
+-/
+
+namespace Logic.FactsCarry
+open Lean Meta Elab Command
+
+/-- Walks the worklist (through ∧, ∃, λ, WP posts, `…Post` abbreviations), every binder opened and kept in scope,
+collecting the frames; `k` gets them and the WP post's state binder. -/
+partial def walk (es : List Expr) (acc : Array Expr) (fin : Option Expr) (k : Array Expr → Option Expr → TermElabM Unit)
+    (fuel : Nat := 4000) : TermElabM Unit := do
+  match es, fuel with
+  | [], _ | _, 0 => k acc fin
+  | e :: rest, fuel + 1 =>
+    let e := e.headBeta
+    if e.isAppOfArity ``Logic.Frame 3 then
+      if e.hasLooseBVars then walk rest acc fin k fuel else walk rest (acc.push e) fin k fuel
+    else if e.isAppOfArity ``And 2 then walk (e.appFn!.appArg! :: e.appArg! :: rest) acc fin k fuel
+    else if e.isAppOfArity ``Exists 2 then walk (e.appArg! :: rest) acc fin k fuel
+    else if e.isAppOf ``Logic.WP then
+      -- the post `fun v w h => …`: `w` the final state
+      match e.appArg! with
+      | .lam n1 t1 (.lam n2 t2 (.lam n3 t3 b _) _) _ =>
+        withLocalDeclD n1 t1 fun v => withLocalDeclD n2 (t2.instantiate1 v) fun w =>
+          withLocalDeclD n3 ((t3.instantiate1 v).instantiate1 w) fun h =>
+            walk ((b.instantiate #[h, w, v]) :: rest) acc (some w) k fuel
+      | _ => walk rest acc fin k fuel
+    else match e with
+      | .lam n ty b _ => withLocalDeclD n ty fun x => walk (b.instantiate1 x :: rest) acc fin k fuel
+      | _ =>
+        if let .const c _ := e.getAppFn then
+          if c.toString.endsWith "Post" then
+            if let some e2 ← unfoldDefinition? e then return ← walk (e2 :: rest) acc fin k fuel
+        walk rest acc fin k fuel
+
+def factTag (f : Expr) : MetaM String := do
+  let f ← whnfR f
+  let c := f.getAppFn.constName?.getD .anonymous
+  if c == ``Logic.Fact.prop || c == ``Logic.Fact.propP then
+    let k := toString (← ppExpr (f.getArg! 1))
+    return s!"prop {(k.replace "ES.PropKey.str (ES.JSStr.ofString " "").replace ")" ""}"
+  if c == ``Logic.Fact.bind then return s!"bind {← ppExpr (f.getArg! 2)}"
+  return (c.toString.replace "Logic.Fact." "")
+
+elab "#carry_report " id:ident : command => liftTermElabM do
+  let ci ← getConstInfo id.getId
+  forallTelescope ci.type fun xs concl => do
+    let some s ← xs.findM? (fun x => return (← x.fvarId!.getUserName) == `s) | throwError "no s"
+    let some hX ← xs.findM? (fun x => return (← inferType x).isAppOfArity ``Logic.Facts.holds 2) | throwError "no hX"
+    let L := (← inferType hX).appFn!.appArg!
+    let some elems ← Logic.FactsForm.listElems L 4096 | throwError "facts not a list"
+    walk [concl] #[] none fun frames fin => do
+      let some w := fin | throwError "no final state"
+      logInfo m!"{frames.size} frames; final state {w}"
+      let edges := frames.map fun f => (f, f.appFn!.appArg!, f.appArg!)
+      -- a path s → w (breadth first over the frames' sources and targets)
+      let mut seen : Array Expr := #[s]
+      let mut via : Array (Option (Nat × Nat)) := #[none]
+      let mut i := 0
+      let mut found : Option Nat := none
+      while i < seen.size && found.isNone do
+        for j in [:edges.size] do
+          let (_, a, b) := edges[j]!
+          if a == seen[i]! && !seen.contains b then
+            seen := seen.push b; via := via.push (some (j, i))
+            if b == w then found := some (seen.size - 1)
+        i := i + 1
+      logInfo m!"states reached from s: {seen.toList}"
+      let some fi := found | throwError "no path from s to the final state"
+      let mut path : Array Nat := #[]
+      let mut cur := fi
+      for _ in [:seen.size] do
+        match via[cur]! with
+        | some (j, p) => path := path.push j; cur := p
+        | none => break
+      let pathR := path.reverse
+      logInfo m!"path: {pathR.size} frames"
+      let tys := pathR.map fun j => edges[j]!.1
+      withLocalDeclsDND (tys.map fun t => (`hF, t)) fun hs => do
+        let mut pf := hs[0]!
+        for h in hs.extract 1 hs.size do pf ← mkAppM ``Logic.frame_trans #[pf, h]
+        let (L2, _, nk, ne) ← Logic.FactsForm.carry hX pf
+        let some kept ← Logic.FactsForm.listElems L2 4096 | throwError "kept not a list"
+        let mut drop : Std.HashMap String Nat := {}
+        for f in elems do
+          unless kept.contains f do
+            let t ← factTag f
+            drop := drop.insert t (drop.getD t 0 + 1)
+        let sorted := drop.toArray.qsort (fun a b => a.2 > b.2)
+        logInfo m!"CARRY: {nk} of {ne} start facts kept through the click; dropped by kind ({ne - nk}): {sorted.toList.take 100}"
+
+end Logic.FactsCarry
