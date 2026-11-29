@@ -32,7 +32,8 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
     (fpLE := ReactFlushLayout.FPL d.env RSI RDSI)
     (Q2 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
       BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 6755399441055744 (-51))) ∧ PropIs w FR (JSStr.ofString "current") (.obj R) ∧
-      PropIs w RSI (JSStr.ofString "T") tv ∧ PropIs w RDSI (JSStr.ofString "p") pv)
+      PropIs w RSI (JSStr.ofString "T") tv ∧ PropIs w RDSI (JSStr.ofString "p") pv ∧
+      BindIs w d.env (JSStr.ofString "executionContext") (.num ec))
     (fpSP := (ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env))
     (Q3 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
       ReactSpawned.Done w d.env oG FR bFSR bEn fEn ∧ PropIs w FR (JSStr.ofString "current") (.obj R) ∧
@@ -54,16 +55,16 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
       rintro v w' h' ⟨-, hfu, hPC, -, hF, hst2, hec2, hT2, hp2, hcur2⟩
       rw [he] at hF hst2 hec2
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, hPC, hst2, hec2, hT2, hp2, hcur2⟩
-  | hLEf => ReactFlushLayout.fle_comp (R := R) (RSI := RSI) (RDSI := RDSI) (tv := tv) (pv := pv) with u_d.env = d.env by
+  | hLEf => ReactFlushLayout.fle_comp (R := R) (RSI := RSI) (RDSI := RDSI) (tv := tv) (pv := pv) (ec := ec) with u_d.env = d.env by
       have he := hob.get.2
-      rintro v w' h' ⟨-, hfu, hF, rfl, hst3, -, hT3, hP3⟩
-      rw [he] at hF hst3
+      rintro v w' h' ⟨-, hfu, hF, rfl, hst3, hec3, hT3, hP3⟩
+      rw [he] at hF hst3 hec3
       -- (`root.current` through the layout pass, which writes `T` and `p` only)
       have hQ1 := ‹(∃ w0 : State, _) ∧ _›
       obtain ⟨-, -, -, -, -, ce, cc, hcur⟩ := hQ1
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hst3,
         ⟨ce, cc, by rw [props_frame hF (lt_of_props_ne_none (by rw [hcur]; simp)) (by simp [ReactFlushLayout.FPL])]; exact hcur⟩,
-        hT3, hP3⟩
+        hT3, hP3, hec3⟩
   | hSPf => ReactSpawned.fsp_comp (FR := FR) (oG := oG) (gP := gP) (bFSR := bFSR) (bEn := bEn) (fEn := fEn)
       with u_d.env = d.env by
       have he := hob.get.2
@@ -71,7 +72,7 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
       rw [he] at hF hD hQ
       -- (`root.current` through the spawned work, which writes the root's `pooledCacheLanes` only)
       have hQ2 := ‹(∃ w0 : State, _) ∧ _›
-      obtain ⟨-, -, ⟨ce, cc, hcur⟩, ⟨te, tc, hT⟩, ⟨pe, pc, hP⟩⟩ := hQ2
+      obtain ⟨-, -, ⟨ce, cc, hcur⟩, ⟨te, tc, hT⟩, ⟨pe, pc, hP⟩, -⟩ := hQ2
       have fp : ∀ {o : ObjId} {k : JSStr} {v : Value} {e c : Bool}, (w.objEntry o).props.get? (.str k) = some (.data v true e c) →
           k ≠ JSStr.ofString "pooledCacheLanes" → (w'.objEntry o).props.get? (.str k) = some (.data v true e c) := by
         intro o k v e c h hk

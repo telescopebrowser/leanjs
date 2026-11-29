@@ -41,6 +41,11 @@ def FPA (g gP : EnvId) (FR : ObjId) : Footprint :=
 `flushSpawnedWork` and the root's lanes finished. -/
 def Done (w : State) (g : EnvId) (oG : Option EnvId) (FR : ObjId) (bdF bEn : Binding) (fEn : ObjId) : Prop :=
   ReactEnsureRoot.Scheduled w g oG FR ∧
+    -- (no effects pending; the execution context as before the commit, outside rendering and committing)
+    (∃ bW bdP bdE ec, Scope.declLike? (w.envEntry g) = some (bW, oG) ∧
+      bW[JSStr.ofString "pendingEffectsStatus"]? = some bdP ∧ bdP.value = some (.num (F64.fin false 0 (-1074))) ∧
+      bW[JSStr.ofString "executionContext"]? = some bdE ∧ bdE.value = some (.num ec) ∧
+      isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 6755399441055744 (-50)))) = true) ∧
     (∃ a b c, (w.objEntry FR).props.get? (.str (JSStr.ofString "pendingLanes")) =
       some (.data (.num (F64.fin false 0 (-1074))) a b c)) ∧
     -- (`ReactFlushSync.After`'s fields: what the flush's loop reads again)
@@ -100,6 +105,9 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (gWR : bG[JSStr.ofString "workInProgressRoot"]? = some bWR) (gWRv : bWR.value = some .null)
     (gRL : bG[JSStr.ofString "workInProgressRootRenderLanes"]? = some bRL) (gRLv : bRL.value = some lv)
     (gFSR : bG[JSStr.ofString "firstScheduledRoot"]? = some bFSR)
+    {bEC : Binding} {ec : F64} (gEC : bG[JSStr.ofString "executionContext"]? = some bEC)
+    (gECv : bEC.value = some (.num ec)) (gECm : bEC.mutable = true)
+    (hec6 : isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 6755399441055744 (-50)))) = true)
     (hFRn : (s.objEntry FR).props.get? (.str "next") = some (.data .null nxw nxe nxc))
     (hFRc : (s.objEntry FR).props.get? (.str "cancelPendingCommit") = some (.data .null cpw cpe cpc))
     (hFRt : (s.objEntry FR).props.get? (.str "timeoutHandle") =
@@ -146,7 +154,8 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hfpE : ∀ p, p ∈ fpE.binds → p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "nestedUpdateCount",
       JSStr.ofString "rootWithNestedUpdates", JSStr.ofString "flushSyncWorkAcrossRoots_impl",
       JSStr.ofString "workInProgressRoot", JSStr.ofString "workInProgressRootRenderLanes",
-      JSStr.ofString "firstScheduledRoot", JSStr.ofString "ensureRootIsScheduled"]))
+      JSStr.ofString "firstScheduledRoot", JSStr.ofString "ensureRootIsScheduled",
+      JSStr.ofString "pendingEffectsStatus", JSStr.ofString "executionContext"]))
     (hfpEp : ∀ p, p ∈ fpE.props → p.1 ≠ FR ∧ p.1 ≠ fFS)
     (hFSs : ∀ w h1, Frame ((FPA d.env gP FR).union fpE) s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fFS) .undefined #[.num (F64.fin false 0 (-1074)), .bool false]) w
@@ -309,6 +318,14 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       exact setEnv_envEntry_self _ _ _ (by simp; omega)
     case q2 => simp only [declLike_isSome_withBindings]; exact hdS
     exact frame_setEnv_new hFs3 (Nat.le_refl _) _
+  have hPES4 : BindIs w4 d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 0 (-1074))) := by
+    refine BindIs.frame ?_ hF4 (by simp; omega) (by simp)
+    unfold BindIs
+    rw [setEnv_envEntry_self _ _ _ (by first | exact hGd3 | (simp; omega))]
+    simp only [declLike_withBindings', hGe, Option.map]
+    simp [Std.HashMap.getElem?_modify, gS, gSm]
+  have hEC4 : BindIs w4 d.env (JSStr.ofString "executionContext") (.num ec) :=
+    BindIs.frame ⟨bG, oG, bEC, hGe, gEC, gECv, gECm⟩ hFs4 hG (by simp [FPA, FPS, Footprint.union])
   js_until [] [hfw4, hE4, hEd4, hS4, hGd4, hob4 FR (hlt3 FR hFR), hob4 fEn (hlt3 fEn hEno), hob3 fEn (hlt2 fEn hEno), hob2 fEn hEno dEF, hlt4 FR hFR, hlt4 fEn hEno, hob3 FR (hlt2 FR hFR), hFRk2, hFRl2, gEn, gEnv, hfw3, hE3, hEd3, hS3, hGd3, hob3 FR (hlt2 FR hFR), hob3 R (hlt2 R hR), hob3 fPE (hlt2 fPE hPEo), hlt3 R hR, hlt3 FR hFR, hlt3 fPE hPEo, hob2 R hR dRF, hob2 fPE hPEo dPF, hFRk2, hFRl2, hlt2 R hR, hlt2 FR hFR, hob1 R hR, gIH, gIHv, gVE, gVEv, gTT, gTTm, gTTv, gPE, gPEv, hfw2, hE2, hEd2, hS2, hGd2, hFRk2, hFRl2, hob2 R hR dRF, hob2 fLP hLPo dLF, hlt2 R hR, hlt2 FR hFR, hlt2 fLP hLPo, gLB, gLBm, gLBv, gLP, gLPv, hfw1, hE1, hEd1, hS1, hGd1, hob1 R hR, hob1 FR hFR, hob1 fRel hRelo, hlt1 R hR, hlt1 FR hFR, hlt1 fRel hRelo, gER, gERm, gERv, gFW, gFWm, gFWv, gEL, gELv, gRE, gREv, gRel, gRelv, hR, hRk, hRs, hRf, hrs, hrf, hFR, hFRk, hFRl, e1, e1', e4, hG, hGe, gS, gSm, gSv, gVT, gVTm, gVTv, gRP, gRPv, hRPo, hRPk, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   obtain ⟨dEn, hEnk, hEnc1, hEnc2, hEnc3, hEnc4⟩ := hEnc
   refine ⟨by js_norm [CallableC, hlt4 fEn hEno, hob4 fEn (hlt3 fEn hEno), hob3 fEn (hlt2 fEn hEno), hob2 fEn hEno dEF, hEnk], ?_⟩
@@ -328,6 +345,8 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   have hb2 := hbw5 _ (hnf (JSStr.ofString "rootWithNestedUpdates") (by simp))
   have hb3 := hbw5 _ (hnf (JSStr.ofString "flushSyncWorkAcrossRoots_impl") (by simp))
   have hS5 : s.envs.size < w5.envs.size := Nat.lt_of_lt_of_le hS4 hF5.envs_le
+  have hPES5 := BindIs.frame hPES4 hF5 hGd4 (fun hm => (hfpE _ hm).2 rfl (by simp))
+  have hEC5 := BindIs.frame hEC4 hF5 hGd4 (fun hm => (hfpE _ hm).2 rfl (by simp))
   have hGd5 : d.env < w5.envs.size := Nat.lt_trans hG hS5
   have hFRk5 : (w5.objEntry FR).kind = (s.objEntry FR).kind := by
     rw [kind_frame hF5 (hlt4 FR hFR), hob4 FR (hlt3 FR hFR), hob3 FR (hlt2 FR hFR)]; exact hFRk2
@@ -370,6 +389,12 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     simp only [Done, ReactEnsureRoot.Scheduled, restore_envEntry, restore_objEntry, hd6, ho6]
     simp only [js_simp, hGd5, if_true, hS1, Option.map]
     obtain ⟨g1, g2, g3, g4, ⟨bdm, g5, g5m⟩, ⟨bdd, g6, g6m⟩⟩ := hS2
+    obtain ⟨bmP, oP, bdP, hdP, hbP, hvP, -⟩ := hPES5
+    obtain ⟨bmE, oE, bdE, hdE, hbE, hvE, -⟩ := hEC5
+    have ebP : bmP = bS := by rw [hS1] at hdP; simp only [Option.some.injEq, Prod.mk.injEq] at hdP; exact hdP.1.symm
+    have ebE : bmE = bS := by rw [hS1] at hdE; simp only [Option.some.injEq, Prod.mk.injEq] at hdE; exact hdE.1.symm
+    rw [ebP] at hbP
+    rw [ebE] at hbE
     obtain ⟨bS', hdS', hxS'⟩ := declLike_frame hFs5 hG hGe
     have ebS : bS' = bS := by rw [hS1] at hdS'; simp only [Option.some.injEq, Prod.mk.injEq] at hdS'; exact hdS'.1.symm
     subst ebS
@@ -382,7 +407,7 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
           simp only [FPA, FPS, Footprint.union, List.cons_append, List.nil_append, List.mem_cons, List.mem_nil_iff,
             Prod.mk.injEq, or_false] at hm
           rcases hx with rfl | rfl | rfl | rfl <;> simp (config := { decide := true }) at hm
-        · exact (hfpE _ hm).2 rfl (List.mem_append_right [JSStr.ofString "nestedUpdateCount", JSStr.ofString "rootWithNestedUpdates", JSStr.ofString "flushSyncWorkAcrossRoots_impl"] hx)
+        · exact (hfpE _ hm).2 rfl (List.mem_append_right [JSStr.ofString "nestedUpdateCount", JSStr.ofString "rootWithNestedUpdates", JSStr.ofString "flushSyncWorkAcrossRoots_impl"] (List.mem_append_left [JSStr.ofString "pendingEffectsStatus", JSStr.ofString "executionContext"] hx))
     have hpr : ∀ k, k ∈ [PropKey.str "next", .str "cancelPendingCommit", .str "timeoutHandle"] →
         (w5.objEntry FR).props.get? k = (s.objEntry FR).props.get? k := fun k hk =>
       props_frame hFs5 hFR <| Bool.eq_false_iff.mpr fun hc => by
@@ -395,7 +420,9 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
           rcases hk with rfl | rfl | rfl <;> simp (config := { decide := true }) at hm
         · exact (hfpEp _ hm).1 rfl
     refine ⟨⟨_, rfl, ?_, ?_, ?_, ?_, ⟨bdm, by simp [Std.HashMap.getElem?_modify, g5], g5m⟩,
-      ⟨bdd, by simp [Std.HashMap.getElem?_modify, g6], g6m⟩⟩, ⟨_, _, _, hFRl5⟩,
+      ⟨bdd, by simp [Std.HashMap.getElem?_modify, g6], g6m⟩⟩,
+      ⟨_, bdP, bdE, ec, rfl, by simp [Std.HashMap.getElem?_modify, hbP], hvP, by simp [Std.HashMap.getElem?_modify, hbE],
+        hvE, hec6⟩, ⟨_, _, _, hFRl5⟩,
       ⟨_, bWR, bRL, lv, rfl, ?_, gWRv, ?_, gRLv, ?_, ?_⟩, ⟨nxw, nxe, nxc, ?_⟩, ⟨cpw, cpe, cpc, ?_⟩, ⟨thw, the, thc, ?_⟩,
       ?eg, ?eh, ?ek, ?el, dEn, ?em, hEnc1, hEnc2, hEnc3, hEnc4⟩
     case eg => exact Nat.lt_trans hG hS6

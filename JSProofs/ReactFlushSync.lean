@@ -61,23 +61,32 @@ structure After (w : State) (g : EnvId) (oG : Option EnvId) (R : ObjId) (bdF : B
   flags : ∃ bW bM bD, Scope.declLike? (w.envEntry g) = some (bW, oG) ∧
     bW[JSStr.ofString "mightHavePendingSyncWork"]? = some bM ∧ bM.mutable = true ∧ bM.value.isSome = true ∧
     bW[JSStr.ofString "didScheduleMicrotask"]? = some bD ∧ bD.mutable = true ∧ bD.value.isSome = true
+  /-- No effects pending; the execution context outside rendering and committing. -/
+  effects : ∃ bW bdP bdE ec, Scope.declLike? (w.envEntry g) = some (bW, oG) ∧
+    bW[JSStr.ofString "pendingEffectsStatus"]? = some bdP ∧ bdP.value = some (.num (F64.fin false 0 (-1074))) ∧
+    bW[JSStr.ofString "executionContext"]? = some bdE ∧ bdE.value = some (.num ec) ∧
+    isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 6755399441055744 (-50)))) = true
 
 /-- Kept by a frame that writes none of `After`'s names or the root's three fields. -/
 theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option EnvId} {R : ObjId} {bdF : Binding}
     (h : After w g oG R bdF) (hF : Frame fp w w') (hg : g < w.envs.size) (hR : R < w.heap.size)
     (hb : ∀ x ∈ [JSStr.ofString "workInProgressRoot", JSStr.ofString "workInProgressRootRenderLanes",
       JSStr.ofString "firstScheduledRoot", JSStr.ofString "mightHavePendingSyncWork",
-      JSStr.ofString "didScheduleMicrotask"], (g, x) ∉ fp.binds)
+      JSStr.ofString "didScheduleMicrotask", JSStr.ofString "pendingEffectsStatus",
+      JSStr.ofString "executionContext"], (g, x) ∉ fp.binds)
     (hp : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "cancelPendingCommit", JSStr.ofString "timeoutHandle"],
       (R, PropKey.str k) ∉ fp.props) : After w' g oG R bdF := by
   obtain ⟨⟨bW, bdW, bdL, lv, hd, h1, h2, h3, h4, h5⟩, ⟨a1, b1, c1, hn⟩, ⟨a2, b2, c2, hc⟩, ⟨a3, b3, c3, ht⟩,
-    ⟨bW', bM, bD, hd', m1, m2, m3, d1, d2, d3⟩⟩ := h
+    ⟨bW', bM, bD, hd', m1, m2, m3, d1, d2, d3⟩, ⟨bW'', bdP, bdE, ec, hd'', p1, p2, e1, e2, e3⟩⟩ := h
   obtain ⟨bw, hdw, hbw⟩ := declLike_frame hF hg hd
   have hbe : bW' = bW := by rw [hd] at hd'; simp only [Option.some.injEq, Prod.mk.injEq] at hd'; exact hd'.1.symm
   subst hbe
+  have hbe' : bW'' = bW' := by rw [hd] at hd''; simp only [Option.some.injEq, Prod.mk.injEq] at hd''; exact hd''.1.symm
+  subst hbe'
   refine ⟨⟨bw, bdW, bdL, lv, hdw, by rw [hbw _ (hb _ (by simp))]; exact h1, h2, by rw [hbw _ (hb _ (by simp))]; exact h3, h4,
     by rw [hbw _ (hb _ (by simp))]; exact h5⟩, ⟨a1, b1, c1, ?_⟩, ⟨a2, b2, c2, ?_⟩, ⟨a3, b3, c3, ?_⟩,
-    ⟨bw, bM, bD, hdw, by rw [hbw _ (hb _ (by simp))]; exact m1, m2, m3, by rw [hbw _ (hb _ (by simp))]; exact d1, d2, d3⟩⟩
+    ⟨bw, bM, bD, hdw, by rw [hbw _ (hb _ (by simp))]; exact m1, m2, m3, by rw [hbw _ (hb _ (by simp))]; exact d1, d2, d3⟩,
+    ⟨bw, bdP, bdE, ec, hdw, by rw [hbw _ (hb _ (by simp))]; exact p1, p2, by rw [hbw _ (hb _ (by simp))]; exact e1, e2, e3⟩⟩
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hn
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hc
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact ht
