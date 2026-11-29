@@ -71,7 +71,7 @@ theorem ensure_call {n : Nat} {h : σ} {fo : ObjId} {x w sW sP : State} {g : Env
   have hO' : w'.objEntry R = x.objEntry R := by
     rw [hS.obj_eq R hRw (fun k hk => by simp [ReactEnsureRoot.fpS] at hk), hOw]
   obtain ⟨bW', hdW', hxW'⟩ := declLike_frame hS hgw (by rw [hEw]; exact hdW)
-  refine ⟨hS, hfu, ⟨⟨bW', bdW, bdL, lv, ?_, ?_, hWRv, ?_, hRLv, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_, hPu w' hS, rfl⟩
+  refine ⟨hS, hfu, ⟨⟨bW', bdW, bdL, lv, ?_, ?_, hWRv, ?_, hRLv, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, hPu w' hS, rfl⟩
   · simp only [restore_envEntry]; exact hdW'
   · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hWR
   · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hRL
@@ -86,6 +86,7 @@ theorem ensure_call {n : Nat} {h : σ} {fo : ObjId} {x w sW sP : State} {g : Env
   · refine ⟨bW', bdP, bdE, ec, by simp only [restore_envEntry]; exact hdW', ?_, hPSv, ?_, hECv, hec6⟩
     · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hPS
     · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hEC
+  · exact ⟨pa, pb, pc, by simp only [restore_objEntry, hO']; exact hPL⟩
   · exact ⟨pa, pb, pc, by simp only [restore_objEntry, hO']; exact hPL⟩
 
 end

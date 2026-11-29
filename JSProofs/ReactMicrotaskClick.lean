@@ -123,6 +123,104 @@ def IdleReady (s : State) (g : EnvId) (oG : Option EnvId) (R fo : ObjId) (gS : E
     (s.objEntry R).props.get? (.str "callbackNode") = some (.data .null true ne nc) ∧
     (s.objEntry R).props.get? (.str "callbackPriority") = some (.data cp true qe qc)
 
+
+set_option maxHeartbeats 4000000 in
+/-- **`IdleReady` at the end of a run** from its start: what the run leaves unwritten (the functions, the scheduler's
+record and clock, the schedule's last root, the root's `next` and `expirationTimes`) through its frame, the rest from
+the work's `After`, the commit's `RootOut` and the flush's `isFlushingWork`. -/
+theorem idleReady_of {s w : State} {fp : Footprint} {g : EnvId} {oG : Option EnvId} {R fo : ObjId} {gS : EnvId}
+    {Pf fPN : ObjId} {d : FuncData} {bG : HashMap JSStr Binding}
+    {bdC bdF bdS bdN bdT bdL bdG bdPRS : Binding} {A fN fT fL fG : ObjId} {dN dT dL dG : FuncData}
+    {bS : HashMap JSStr Binding} {oS : Option EnvId} {bdLP : Binding} {PfP : ObjId} {bPN : BuiltinData}
+    {pfw pfe pfc re rc xw xe xc : Bool}
+    (hdg : d.env = g)
+    (hGPRS : bG[JSStr.ofString "processRootScheduleInMicrotask"]? = some bdPRS) (hGPRSv : bdPRS.value = some (.obj fo))
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d)
+    (hcode : d.code = PRSGen.processRootScheduleInMicrotask_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGC : bG[JSStr.ofString "currentEventTransitionLane"]? = some bdC)
+    (hGCv : bdC.value = some (.num (F64.fin false 0 (-1074))))
+    (hGFv : bdF.value = some (.obj R)) (hGFm : bdF.mutable = true)
+    (hGS : bG[JSStr.ofString "lastScheduledRoot"]? = some bdS) (hGSm : bdS.mutable = true)
+    (hGSv : bdS.value.isSome = true)
+    (hGN : bG[JSStr.ofString "now"]? = some bdN) (hGNv : bdN.value = some (.obj fN))
+    (hGT : bG[JSStr.ofString "scheduleTaskForRootDuringMicrotask"]? = some bdT) (hGTv : bdT.value = some (.obj fT))
+    (hGL : bG[JSStr.ofString "flushSyncWorkAcrossRoots_impl"]? = some bdL) (hGLv : bdL.value = some (.obj fL))
+    (hGG : bG[JSStr.ofString "getNextLanes"]? = some bdG) (hGGv : bdG.value = some (.obj fG))
+    (hNo : fN < s.heap.size) (hNk : (s.objEntry fN).kind = .func dN) (hNcode : dN.code = NOWGen.fn0_func)
+    (hNcls : dN.isClassCtor = false) (hNmode : dN.thisMode = .strict) (hNenv : dN.env = gS)
+    (hTo : fT < s.heap.size) (hTk : (s.objEntry fT).kind = .func dT)
+    (hTcode : dT.code = STRGen.scheduleTaskForRootDuringMicrotask_func) (hTcls : dT.isClassCtor = false)
+    (hTmode : dT.thisMode = .strict) (hTenv : dT.env = d.env)
+    (hLo : fL < s.heap.size) (hLk : (s.objEntry fL).kind = .func dL)
+    (hLcode : dL.code = FSWGen.flushSyncWorkAcrossRoots_impl_func) (hLcls : dL.isClassCtor = false)
+    (hLmode : dL.thisMode = .strict) (hLenv : dL.env = d.env)
+    (hGo : fG < s.heap.size) (hGk : (s.objEntry fG).kind = .func dG)
+    (hGcode : dG.code = GNLGen.getNextLanes_func) (hGcls : dG.isClassCtor = false) (hGmode : dG.thisMode = .strict)
+    (hgS : gS < s.envs.size) (hgSg : gS ≠ d.env) (hSe : Scope.declLike? (s.envEntry gS) = some (bS, oS))
+    (hSLP : bS[JSStr.ofString "localPerformance"]? = some bdLP) (hSLPv : bdLP.value = some (.obj Pf))
+    (hPf : Pf < s.heap.size) (hPfk : (s.objEntry Pf).kind.isPlain = true)
+    (hPfn0 : (s.objEntry Pf).props.get? (.str "now") = none) (hPfp : (s.objEntry Pf).proto = .obj PfP)
+    (hPfP : PfP < s.heap.size) (hPfPk : (s.objEntry PfP).kind.isPlain = true)
+    (hPfn : (s.objEntry PfP).props.get? (.str "now") = some (.data (.obj fPN) pfw pfe pfc))
+    (hPNo : fPN < s.heap.size) (hPNk : (s.objEntry fPN).kind = .builtin bPN)
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRF : R ≠ fL) (hRG : R ≠ fG)
+    (hRn : (s.objEntry R).props.get? (.str "next") = some (.data .null true re rc))
+    (hRx : (s.objEntry R).props.get? (.str "expirationTimes") = some (.data (.obj A) xw xe xc))
+    (hF : Frame fp s w)
+    (hxb : ∀ x ∈ [JSStr.ofString "processRootScheduleInMicrotask", JSStr.ofString "currentEventTransitionLane",
+      JSStr.ofString "lastScheduledRoot", JSStr.ofString "now", JSStr.ofString "scheduleTaskForRootDuringMicrotask",
+      JSStr.ofString "flushSyncWorkAcrossRoots_impl", JSStr.ofString "getNextLanes"], (d.env, x) ∉ fp.binds)
+    (hxS : ∀ p ∈ fp.binds, p.1 ≠ gS)
+    (hxR : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "expirationTimes"], (R, PropKey.str k) ∉ fp.props)
+    (hxPf : (Pf, PropKey.str "now") ∉ fp.props) (hxPfP : (PfP, PropKey.str "now") ∉ fp.props)
+    (hA : ReactFlushSync.After w d.env oG R bdF) (hRO : ReactFacts.RootOut w R)
+    (hIF : ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false)) :
+    IdleReady w g oG R fo gS Pf fPN := by
+  subst hdg
+  obtain ⟨bw, hdw, hbw⟩ := declLike_frame hF hG hGe
+  obtain ⟨⟨bW1, bdW, bdRL, lv, hd1, hW1, hWv, hRL1, hRLv, hF1⟩, -, ⟨ca, cb, cc', hCa⟩, ⟨ta, tb, tc', hTo'⟩,
+    ⟨bW2, bM, bD, hd2, m1, m2, m3, d1, d2, d3⟩, ⟨bW3, bdP, bdE, ec, hd3, p1, p2, e1, e2, e3⟩, ⟨la, lb, lc', hPL⟩⟩ := hA
+  obtain ⟨bW4, o4, bdI, hd4, hI1, hIv, -⟩ := hIF
+  obtain ⟨⟨sa, sb, sc', hSl⟩, ⟨ga, gb, gc', hGl⟩, ⟨ne', nc', hCN⟩, ⟨qe', qc', hCP⟩⟩ := hRO
+  have q1 : bW1 = bw := by rw [hdw] at hd1; simp only [Option.some.injEq, Prod.mk.injEq] at hd1; exact hd1.1.symm
+  have q2 : bW2 = bw := by rw [hdw] at hd2; simp only [Option.some.injEq, Prod.mk.injEq] at hd2; exact hd2.1.symm
+  have q3 : bW3 = bw := by rw [hdw] at hd3; simp only [Option.some.injEq, Prod.mk.injEq] at hd3; exact hd3.1.symm
+  have q4 : bW4 = bw := by rw [hdw] at hd4; simp only [Option.some.injEq, Prod.mk.injEq] at hd4; exact hd4.1.symm
+  rw [q1] at hW1 hRL1 hF1
+  rw [q2] at m1 d1
+  rw [q3] at p1 e1
+  rw [q4] at hI1
+  have hc : ∀ x ∈ [JSStr.ofString "processRootScheduleInMicrotask", JSStr.ofString "currentEventTransitionLane",
+      JSStr.ofString "lastScheduledRoot", JSStr.ofString "now", JSStr.ofString "scheduleTaskForRootDuringMicrotask",
+      JSStr.ofString "flushSyncWorkAcrossRoots_impl", JSStr.ofString "getNextLanes"], bw[x]? = bG[x]? :=
+    fun x hx => hbw x (hxb x hx)
+  have hSw : w.envEntry gS = s.envEntry gS := hF.env_eq gS hgS fun x hx => hxS _ hx rfl
+  exact ⟨d, d, bw, bM, bD, bdC, bdF, bdS, bdN, bdT, bdP, bdL, bdI, bdW, bdRL, bdG, A, fN, fT, fL, fG, dN, dT, dL, dG,
+    lv, false, bS, oS, bdLP, PfP, bPN, pfw, pfe, pfc, .num (F64.fin false 0 (-1074)), re, rc, sa, sb, sc', ga, gb, gc',
+    xw, xe, xc, la, lb, lc', ca, cb, cc', ta, tb, tc', ne', nc', qe', qc', bdE, bdPRS, ec,
+    rfl, e1, e2, e3, by rw [hc _ (by simp)]; exact hGPRS, hGPRSv,
+    heap_frame hF hlt, by rw [kind_frame hF hlt]; exact hk, hcode, hcls, hmode, envs_frame hF hG, hdw,
+    m1, m2, m3, d1, d2, d3, by rw [hc _ (by simp)]; exact hGC, hGCv, hF1, hGFv, hGFm,
+    by rw [hc _ (by simp)]; exact hGS, hGSm, hGSv, by rw [hc _ (by simp)]; exact hGN, hGNv,
+    by rw [hc _ (by simp)]; exact hGT, hGTv, p1, p2, by rw [hc _ (by simp)]; exact hGL, hGLv, hI1, hIv,
+    hW1, hWv, hRL1, hRLv, by rw [hc _ (by simp)]; exact hGG, hGGv,
+    heap_frame hF hNo, by rw [kind_frame hF hNo]; exact hNk, hNcode, hNcls, hNmode, hNenv,
+    heap_frame hF hTo, by rw [kind_frame hF hTo]; exact hTk, hTcode, hTcls, hTmode, hTenv,
+    heap_frame hF hLo, by rw [kind_frame hF hLo]; exact hLk, hLcode, hLcls, hLmode, hLenv,
+    heap_frame hF hGo, by rw [kind_frame hF hGo]; exact hGk, hGcode, hGcls, hGmode,
+    envs_frame hF hgS, hgSg, by rw [hSw]; exact hSe, hSLP, hSLPv,
+    heap_frame hF hPf, by rw [kind_frame hF hPf]; exact hPfk,
+    by rw [props_frame hF hPf (by simpa using hxPf)]; exact hPfn0, by rw [(hF.obj_agree Pf hPf).2.1]; exact hPfp,
+    heap_frame hF hPfP, by rw [kind_frame hF hPfP]; exact hPfPk,
+    by rw [props_frame hF hPfP (by simpa using hxPfP)]; exact hPfn,
+    heap_frame hF hPNo, by rw [kind_frame hF hPNo]; exact hPNk,
+    heap_frame hF hR, by rw [kind_frame hF hR]; exact hRk, hRF, hRG,
+    by rw [props_frame hF hR (by simpa using hxR _ (by simp))]; exact hRn, hSl, hGl,
+    by rw [props_frame hF hR (by simpa using hxR _ (by simp))]; exact hRx, hPL, hCa, hTo', hCN, hCP⟩
+
+
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ → Prop}
 
@@ -611,9 +709,30 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
       -- (and the frame from the microtask's start: before the work, the locals, the work)
       refine ⟨hFr, by omega, ⟨⟨w3, h3, w.envs.size, hPu, ?_⟩, frame_restore (frame_trans hFs hFr) s,
         ReactEnsureCall.queuedB_before hFs (by first | rfl | simp [Footprint.union, fpPre]) hQB, hRO, hIF,
-        ⟨hA.1, hA.2, hA.3, hA.4, hA.5, hA.6⟩⟩, hHI'⟩
+        ⟨hA.1, hA.2, hA.3, hA.4, hA.5, hA.6, hA.7⟩⟩, hHI'⟩
       rw [hLenv] at hF3
       exact frame_restore hF3 s
+
+/-- What the click's whole microtask writes, sorted: the flags, `processRootScheduleInMicrotask`'s locals, the flag the
+flush sets, or the work's. -/
+theorem fpClick_binds {g e : EnvId} {R A : ObjId} {fpP : Footprint} {p : EnvId × JSStr}
+    (hp : p ∈ (({} : Footprint).union (fpClick g e R A fpP)).binds) :
+    (p.1 = g ∧ p.2 ∈ [JSStr.ofString "mightHavePendingSyncWork", JSStr.ofString "didScheduleMicrotask",
+      JSStr.ofString "isFlushingWork"]) ∨ p.1 = e ∨ p ∈ fpP.binds := by
+  rcases p with ⟨a, b⟩
+  simp only [Footprint.union, fpClick, fpPre, List.nil_append, List.mem_append, List.mem_cons, List.mem_nil_iff,
+    or_false, Prod.mk.injEq] at hp ⊢
+  rcases hp with ((h | h) | h | h | h | h) | (h | h)
+  all_goals first
+    | exact Or.inl ⟨h.1, by rw [h.2]; simp⟩
+    | exact Or.inr (Or.inl h.1)
+    | exact Or.inr (Or.inr h)
+
+/-- … and its properties: the task scheduling's, or the work's. -/
+theorem fpClick_props {g e : EnvId} {R A : ObjId} {fpP : Footprint} {p : ObjId × PropKey}
+    (hp : p ∈ (({} : Footprint).union (fpClick g e R A fpP)).props) :
+    p ∈ (ReactSchedTaskRoot.fp R A).props ∨ p ∈ fpP.props := by
+  simpa [Footprint.union, fpClick, fpPre] using hp
 
 /-- **Step 4: the microtask**, the job a click queued: React's callback, `processRootScheduleInMicrotask` and every
 callee by its theorem. Left: the host's clock and the work (`performSyncWorkOnRoot(root, 2)`), stated from the
@@ -772,15 +891,27 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hfpG : (d.env, JSStr.ofString "getNextLanes") ∉ fpP.binds)
     (hfpI : (d.env, JSStr.ofString "isFlushingWork") ∉ fpP.binds)
     (hfpC : (d.env, JSStr.ofString "currentEventTransitionLane") ∉ fpP.binds)
-    (hfpO : fpP.props.all (fun q => q.1 != fG) = true) (hHI : HI h) :
+    (hfpO : fpP.props.all (fun q => q.1 != fG) = true)
+    -- (what the follow-up job reads that the click leaves unwritten)
+    (hGFm : bdF.mutable = true) {bdLS : Binding} (hGLS : bG[JSStr.ofString "lastScheduledRoot"]? = some bdLS)
+    (hGLSm : bdLS.mutable = true) (hGLSv : bdLS.value.isSome = true) (hRnw : rw = true)
+    (hfpX : ∀ x ∈ [JSStr.ofString "processRootScheduleInMicrotask", JSStr.ofString "currentEventTransitionLane",
+      JSStr.ofString "lastScheduledRoot", JSStr.ofString "now", JSStr.ofString "scheduleTaskForRootDuringMicrotask",
+      JSStr.ofString "flushSyncWorkAcrossRoots_impl", JSStr.ofString "getNextLanes"], (d.env, x) ∉ fpP.binds)
+    (hfpSg : ∀ p ∈ fpP.binds, p.1 ≠ gS)
+    (hfpR : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "expirationTimes"], (R, PropKey.str k) ∉ fpP.props)
+    (hfpPf : (Pf, PropKey.str "now") ∉ fpP.props) (hfpPfP : (PfP, PropKey.str "now") ∉ fpP.props)
+    (hHI : HI h) :
     WP eng answer (m + 4) h (callImpl eng (.obj c) .undefined #[]) s fun v w _ =>
       v = .undefined ∧ (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧
         ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s w ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧
-          ReactFacts.RootOut w R ∧ ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After w d.env oG R bdF := by
+          ReactFacts.RootOut w R ∧ ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After w d.env oG R bdF ∧
+          IdleReady w d.env oG R fo gS Pf fPN := by
   refine wp_mono (ReactMicrotask.call_spec (n := m + 3)
     (Q := fun x _ => (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) ∧
       ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s x ∧ ReactEnsureCall.QueuedB s 0 x d.env ∧
-        ReactFacts.RootOut x R ∧ ReactFacts.BindIs x d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After x d.env oG R bdF) hcb (by omega) hG hGe hGX hGXv hec
+        ReactFacts.RootOut x R ∧ ReactFacts.BindIs x d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After x d.env oG R bdF ∧
+        IdleReady x d.env oG R fo gS Pf fPN) hcb (by omega) hG hGe hGX hGXv hec
     hGPRS hGPRSv hlt hk ?spec hHI) fun v w h' ⟨hv, hq⟩ => ⟨hv, hq⟩
   case spec =>
   intro w h1 hF hHI1 hfu
@@ -790,7 +921,48 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hHI := hHI1))
     fun v w' h' ⟨_, ⟨⟨w2, h2, e2, hPu, hF2⟩, hFc, hQB, hRO, hIF, hA⟩, _⟩ =>
       ⟨⟨w2, h2, e2, hPu, frame_restore hF2 s⟩, _, frame_restore (frame_trans hF hFc) s,
-        ReactEnsureCall.queuedB_before hF rfl hQB, hRO, hIF, ⟨hA.1, hA.2, hA.3, hA.4, hA.5, hA.6⟩⟩
+        ReactEnsureCall.queuedB_before hF rfl hQB, hRO, hIF, ⟨hA.1, hA.2, hA.3, hA.4, hA.5, hA.6, hA.7⟩,
+        idleReady_of (w := w') (fp := ({} : Footprint).union (fpClick d.env w.envs.size R A fpP)) (hdg := rfl)
+          (hGPRS := hGPRS) (hGPRSv := hGPRSv) (hlt := hlt) (hk := hk) (hcode := hcode) (hcls := hcls) (hmode := hmode)
+          (hG := hG) (hGe := hGe) (hGC := hGC) (hGCv := hGCv) (hGFv := hGFv) (hGFm := hGFm) (hGS := hGLS)
+          (hGSm := hGLSm) (hGSv := hGLSv) (hGN := hGN) (hGNv := hGNv) (hGT := hGT) (hGTv := hGTv) (hGL := hGL)
+          (hGLv := hGLv) (hGG := hGG) (hGGv := hGGv) (hNo := hNo) (hNk := hNk) (hNcode := hNcode) (hNcls := hNcls)
+          (hNmode := hNmode) (hNenv := hNenv) (hTo := hTo) (hTk := hTk) (hTcode := hTcode) (hTcls := hTcls)
+          (hTmode := hTmode) (hTenv := hTenv) (hLo := hLo) (hLk := hLk) (hLcode := hLcode) (hLcls := hLcls)
+          (hLmode := hLmode) (hLenv := hLenv) (hGo := hGo) (hGk := hGk) (hGcode := hGcode) (hGcls := hGcls)
+          (hGmode := hGmode) (hgS := hgS) (hgSg := hgSg) (hSe := hSe) (hSLP := hSLP) (hSLPv := hSLPv) (hPf := hPf)
+          (hPfk := hPfk) (hPfn0 := hPfn0) (hPfp := hPfp) (hPfP := hPfP) (hPfPk := hPfPk) (hPfn := hPfn)
+          (hPNo := hPNo) (hPNk := hPNk) (hR := hR) (hRk := hRk) (hRF := hRF) (hRG := hRG)
+          (hRn := by rw [hRnw] at hRn; exact hRn) (hRx := hRx) (hF := frame_trans hF hFc)
+          (hxb := fun x hx hm => by
+            rcases fpClick_binds hm with ⟨-, h2⟩ | h1 | h3
+            · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx h2
+              rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases h2 with h2 | h2 | h2 <;>
+                exact absurd h2 (by decide)
+            · exact absurd h1 (Nat.ne_of_lt (Nat.lt_of_lt_of_le hG hF.envs_le))
+            · exact hfpX x hx h3)
+          (hxS := fun p hp => by
+            rcases fpClick_binds hp with ⟨h1, -⟩ | h1 | h3
+            · rw [h1]; exact Ne.symm hgSg
+            · rw [h1]; exact Ne.symm (Nat.ne_of_lt (Nat.lt_of_lt_of_le hgS hF.envs_le))
+            · exact hfpSg p h3)
+          (hxR := fun k hk hm => by
+            rcases fpClick_props hm with h1 | h3
+            · simp only [ReactSchedTaskRoot.fp, List.mem_cons, List.mem_nil_iff, or_false, Prod.mk.injEq] at h1
+              simp only [List.mem_cons, List.mem_nil_iff, or_false] at hk
+              rcases hk with rfl | rfl <;> rcases h1 with ⟨-, h1⟩ | ⟨-, h1⟩ | ⟨-, h1⟩ <;> exact absurd h1 (by decide)
+            · exact hfpR k hk h3)
+          (hxPf := fun hm => by
+            rcases fpClick_props hm with h1 | h3
+            · simp only [ReactSchedTaskRoot.fp, List.mem_cons, List.mem_nil_iff, or_false, Prod.mk.injEq] at h1
+              rcases h1 with ⟨-, h1⟩ | ⟨-, h1⟩ | ⟨-, h1⟩ <;> exact absurd h1 (by decide)
+            · exact hfpPf h3)
+          (hxPfP := fun hm => by
+            rcases fpClick_props hm with h1 | h3
+            · simp only [ReactSchedTaskRoot.fp, List.mem_cons, List.mem_nil_iff, or_false, Prod.mk.injEq] at h1
+              rcases h1 with ⟨-, h1⟩ | ⟨-, h1⟩ | ⟨-, h1⟩ <;> exact absurd h1 (by decide)
+            · exact hfpPfP h3)
+          (hA := hA) (hRO := hRO) (hIF := hIF)⟩
 
 end
 

@@ -66,6 +66,8 @@ structure After (w : State) (g : EnvId) (oG : Option EnvId) (R : ObjId) (bdF : B
     bW[JSStr.ofString "pendingEffectsStatus"]? = some bdP ∧ bdP.value = some (.num (F64.fin false 0 (-1074))) ∧
     bW[JSStr.ofString "executionContext"]? = some bdE ∧ bdE.value = some (.num ec) ∧
     isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 6755399441055744 (-50)))) = true
+  /-- The root's lanes finished. -/
+  lanes : ∃ a b c, (w.objEntry R).props.get? (.str "pendingLanes") = some (.data (.num (F64.fin false 0 (-1074))) a b c)
 
 /-- Kept by a frame that writes none of `After`'s names or the root's three fields. -/
 theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option EnvId} {R : ObjId} {bdF : Binding}
@@ -74,10 +76,11 @@ theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option Env
       JSStr.ofString "firstScheduledRoot", JSStr.ofString "mightHavePendingSyncWork",
       JSStr.ofString "didScheduleMicrotask", JSStr.ofString "pendingEffectsStatus",
       JSStr.ofString "executionContext"], (g, x) ∉ fp.binds)
-    (hp : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "cancelPendingCommit", JSStr.ofString "timeoutHandle"],
+    (hp : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "cancelPendingCommit", JSStr.ofString "timeoutHandle",
+      JSStr.ofString "pendingLanes"],
       (R, PropKey.str k) ∉ fp.props) : After w' g oG R bdF := by
   obtain ⟨⟨bW, bdW, bdL, lv, hd, h1, h2, h3, h4, h5⟩, ⟨a1, b1, c1, hn⟩, ⟨a2, b2, c2, hc⟩, ⟨a3, b3, c3, ht⟩,
-    ⟨bW', bM, bD, hd', m1, m2, m3, d1, d2, d3⟩, ⟨bW'', bdP, bdE, ec, hd'', p1, p2, e1, e2, e3⟩⟩ := h
+    ⟨bW', bM, bD, hd', m1, m2, m3, d1, d2, d3⟩, ⟨bW'', bdP, bdE, ec, hd'', p1, p2, e1, e2, e3⟩, ⟨a4, b4, c4, hl⟩⟩ := h
   obtain ⟨bw, hdw, hbw⟩ := declLike_frame hF hg hd
   have hbe : bW' = bW := by rw [hd] at hd'; simp only [Option.some.injEq, Prod.mk.injEq] at hd'; exact hd'.1.symm
   subst hbe
@@ -86,7 +89,8 @@ theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option Env
   refine ⟨⟨bw, bdW, bdL, lv, hdw, by rw [hbw _ (hb _ (by simp))]; exact h1, h2, by rw [hbw _ (hb _ (by simp))]; exact h3, h4,
     by rw [hbw _ (hb _ (by simp))]; exact h5⟩, ⟨a1, b1, c1, ?_⟩, ⟨a2, b2, c2, ?_⟩, ⟨a3, b3, c3, ?_⟩,
     ⟨bw, bM, bD, hdw, by rw [hbw _ (hb _ (by simp))]; exact m1, m2, m3, by rw [hbw _ (hb _ (by simp))]; exact d1, d2, d3⟩,
-    ⟨bw, bdP, bdE, ec, hdw, by rw [hbw _ (hb _ (by simp))]; exact p1, p2, by rw [hbw _ (hb _ (by simp))]; exact e1, e2, e3⟩⟩
+    ⟨bw, bdP, bdE, ec, hdw, by rw [hbw _ (hb _ (by simp))]; exact p1, p2, by rw [hbw _ (hb _ (by simp))]; exact e1, e2, e3⟩,
+    ⟨a4, b4, c4, by rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hl⟩⟩
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hn
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hc
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact ht
