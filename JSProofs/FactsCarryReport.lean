@@ -51,6 +51,55 @@ def factTag (f : Expr) : MetaM String := do
   if c == ``Logic.Fact.bind then return s!"bind {← ppExpr (f.getArg! 2)}"
   return (c.toString.replace "Logic.Fact." "")
 
+/-- A list term's elements, reduced (`whnfD`, as far as `List.cons`): a footprint's entries. -/
+partial def listOf (l : Expr) (acc : Array Expr := #[]) (fuel : Nat := 20000) : MetaM (Array Expr) := do
+  if fuel == 0 then return acc
+  let l ← whnfD l
+  if l.isAppOfArity ``List.cons 3 then listOf l.appArg! (acc.push l.appFn!.appArg!) (fuel - 1) else return acc
+
+/-- A pair's components, reduced. -/
+def pairOf (p : Expr) : MetaM (Option (Expr × Expr)) := do
+  let p ← whnfD p
+  unless p.isAppOfArity ``Prod.mk 4 do return none
+  return some (← instantiateMVars p.appFn!.appArg!, ← instantiateMVars p.appArg!)
+
+/-- Two keys the same: syntactically, else by reducible definitional equality. -/
+def sameKey (a b : Expr) : MetaM Bool := do
+  if a == b then return true
+  withNewMCtxDepth (withReducible (isDefEq a b))
+
+/-- Why a dropped fact is not carried, against the footprint's entries: `written` (an entry on its object and key, its
+binding), `distinct?` (an entry with its key on another object: a distinctness the carry lacks), `objAll` (a whole-object
+fact on an object with an entry), `other`. -/
+def whyDropped (f : Expr) (props binds : Array (Expr × Expr)) : MetaM String := do
+  let f ← whnfR f
+  let c := f.getAppFn.constName?.getD .anonymous
+  if c == ``Logic.Fact.prop || c == ``Logic.Fact.propP then
+    let o ← instantiateMVars (f.getArg! 0)
+    let k ← instantiateMVars (f.getArg! 1)
+    let mut other := false
+    let mut varKey := false
+    for (o', k') in props do
+      if ← sameKey k k' then
+        if o' == o then return "written"
+        other := true
+      -- (an entry whose key is a variable, React's `__reactProps$…` on the DOM node: apart only by its object)
+      else if k'.hasFVar && o' != o then varKey := true
+    return if other then "distinct?" else if varKey then "distinct? (variable key)" else "other"
+  if c == ``Logic.Fact.bind then
+    let e ← instantiateMVars (f.getArg! 0)
+    let x ← instantiateMVars (f.getArg! 2)
+    let mut other := false
+    for (e', x') in binds do
+      if ← sameKey x x' then
+        if e' == e then return "written"
+        other := true
+    return if other then "distinct?" else "other"
+  if c == ``Logic.Fact.objP then
+    let o ← instantiateMVars (f.getArg! 0)
+    if props.any (·.1 == o) then return "objAll" else return "distinct?"
+  return "other"
+
 elab "#carry_report " id:ident : command => liftTermElabM do
   let ci ← getConstInfo id.getId
   forallTelescope ci.type fun xs concl => do
@@ -91,11 +140,24 @@ elab "#carry_report " id:ident : command => liftTermElabM do
         let (L2, _, nk, ne) ← Logic.FactsForm.carry hX pf
         let some kept ← Logic.FactsForm.listElems L2 4096 | throwError "kept not a list"
         let mut drop : Std.HashMap String Nat := {}
+        -- (the composed footprint's entries)
+        let fp := (← whnfR (← inferType pf)).appFn!.appFn!.appArg!
+        let props ← ((do (← listOf (← mkAppM ``Logic.Footprint.props #[fp])).filterMapM pairOf) : MetaM _)
+        let binds ← ((do (← listOf (← mkAppM ``Logic.Footprint.binds #[fp])).filterMapM pairOf) : MetaM _)
+        let mut why : Std.HashMap String (Std.HashMap String Nat) := {}
         for f in elems do
           unless kept.contains f do
             let t ← factTag f
             drop := drop.insert t (drop.getD t 0 + 1)
+            let r ← whyDropped f props binds
+            let m := why.getD r {}
+            why := why.insert r (m.insert t (m.getD t 0 + 1))
         let sorted := drop.toArray.qsort (fun a b => a.2 > b.2)
         logInfo m!"CARRY: {nk} of {ne} start facts kept through the click; dropped by kind ({ne - nk}): {sorted.toList.take 100}"
+        logInfo m!"footprint: {props.size} property entries, {binds.size} binding entries"
+        for (r, m) in why.toList do
+          let n := m.fold (fun a _ v => a + v) 0
+          let srt := m.toArray.qsort (fun a b => a.2 > b.2)
+          logInfo m!"WHY {r} ({n}): {srt.toList.take 60}"
 
 end Logic.FactsCarry
