@@ -290,7 +290,8 @@ theorem frame_pushEnv {fp : Footprint} {s u : State} (hF : Frame fp s u) (e : En
     obj_eq := fun o ho hn => by simpa [State.pushEnv, State.objEntry] using hF.obj_eq o ho hn
     realms_eq := by simpa [State.pushEnv] using hF.realms_eq
     jobs_prefix := by simpa [State.pushEnv] using hF.jobs_prefix
-    jobs_eq := fun hj => by simpa [State.pushEnv] using hF.jobs_eq hj }
+    jobs_eq := fun hj => by simpa [State.pushEnv] using hF.jobs_eq hj
+    jobHead_eq := by simpa [State.pushEnv] using hF.jobHead_eq }
 
 end Logic
 

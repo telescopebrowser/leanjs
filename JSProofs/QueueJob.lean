@@ -44,7 +44,8 @@ theorem call_spec {n : Nat} {h : σ} {fo c : ObjId} {bd : BuiltinData} {fn : Bui
     obj_eq := fun _ _ _ => rfl
     realms_eq := rfl
     jobs_prefix := ⟨#[(.obj c, #[])], rfl⟩
-    jobs_eq := fun h => absurd h (by simp) }
+    jobs_eq := fun h => absurd h (by simp)
+    jobHead_eq := rfl }
 
 
 /-- `call_spec`, the host untouched. -/
@@ -66,7 +67,8 @@ theorem call_spec_h {n : Nat} {h : σ} {fo c : ObjId} {bd : BuiltinData} {fn : B
     obj_eq := fun _ _ _ => rfl
     realms_eq := rfl
     jobs_prefix := ⟨#[(.obj c, #[])], rfl⟩
-    jobs_eq := fun h => absurd h (by simp) }
+    jobs_eq := fun h => absurd h (by simp)
+    jobHead_eq := rfl }
 
 end
 

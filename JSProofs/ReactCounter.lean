@@ -27,8 +27,8 @@ def onClickFunc : Func := (Func.mk none FuncKind.arrow false false #[] (FuncBody
 /-- A frame from `s` carried on to a state `W` that agrees with `w` on everything `s` had. -/
 theorem frame_of_agree {fp : Footprint} {s w W : State} (hF : Frame fp s w)
     (he : ∀ e, e < s.envs.size → W.envEntry e = w.envEntry e) (ho : ∀ o, o < s.heap.size → W.objEntry o = w.objEntry o)
-    (hE : w.envs.size ≤ W.envs.size) (hH : w.heap.size ≤ W.heap.size) (hr : W.realms = w.realms) (hj : W.jobs = w.jobs) :
-    Frame fp s W where
+    (hE : w.envs.size ≤ W.envs.size) (hH : w.heap.size ≤ W.heap.size) (hr : W.realms = w.realms) (hj : W.jobs = w.jobs)
+    (hjh : W.jobHead = w.jobHead) : Frame fp s W where
   envs_le := Nat.le_trans hF.envs_le hE
   heap_le := Nat.le_trans hF.heap_le hH
   env_agree e h := by rw [he e h]; exact hF.env_agree e h
@@ -38,6 +38,7 @@ theorem frame_of_agree {fp : Footprint} {s w W : State} (hF : Frame fp s w)
   realms_eq := by rw [hr]; exact hF.realms_eq
   jobs_prefix := by rw [hj]; exact hF.jobs_prefix
   jobs_eq h := by rw [hj]; exact hF.jobs_eq h
+  jobHead_eq := by rw [hjh]; exact hF.jobHead_eq
 
 section ElemFacts
 variable (s : State) (It A : ObjId) (i : Nat) (v : Value) (env : EnvId) (x : JSStr)
@@ -345,6 +346,7 @@ theorem click_spec_c {n : Nat}
   have hWf : W.fuel = w.fuel - 1 - 1 - 1 := by rw [hW, elemState_fuel, elemState_fuel]
   have hWE : W.envs.size = w.envs.size := by rw [hW, elemState_envs_size, elemState_envs_size]
   have hWj : W.jobs = w.jobs := by rw [hW]; simp [elemState, nextState, State.withEnvs, State.withHeap]
+  have hWjh : W.jobHead = w.jobHead := by rw [hW]; simp [elemState, nextState, State.withEnvs, State.withHeap]
   clear hW
   have hWK : W.envEntry dK.env = s.envEntry dK.env := by
     rw [hWe _ (Ne.symm hneA), hfe dK.env hAG hKd]
@@ -505,12 +507,13 @@ theorem click_spec_c {n : Nat}
     omega
   case fr =>
     refine frame_restore (frame_mono (frame_of_agree hFs (fun e he => hfinE e (envs_frame hFs he) (Nat.ne_of_lt he))
-      (fun o ho => hfin o (hw o ho)) ?_ ?_ ?_ ?_) (fun p hp => by simpa [Footprint.union] using hp)
+      (fun o ho => hfin o (hw o ho)) ?_ ?_ ?_ ?_ ?_) (fun p hp => by simpa [Footprint.union] using hp)
       (fun p hp => by simpa [Footprint.union] using hp) (fun _ => rfl)) s
     · rw [← hWE]; exact hSE
     · exact Nat.le_trans (by rw [hWz]; exact Nat.le_add_right _ _) hSz
     · rw [hF3.realms_eq]; show W.realms = w.realms; rw [hWrs, hFs.realms_eq]
     · rw [hF3.jobs_eq rfl]; show W.jobs = w.jobs; exact hWj
+    · rw [hF3.jobHead_eq]; show W.jobHead = w.jobHead; exact hWjh
 
 end
 

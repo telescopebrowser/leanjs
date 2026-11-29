@@ -41,5 +41,6 @@ theorem frame_extend' {fp fp2 : Footprint} {s u w : State} (h1 : Frame fp s u) (
     obtain ⟨j2, e2⟩ := h2.jobs_prefix
     exact ⟨j1 ++ j2, by rw [e2, e1, Array.append_assoc]⟩
   jobs_eq hj' := by rw [h2.jobs_eq (hj hj'), h1.jobs_eq hj']
+  jobHead_eq := h2.jobHead_eq.trans h1.jobHead_eq
 
 end Logic

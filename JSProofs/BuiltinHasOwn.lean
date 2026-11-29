@@ -33,7 +33,7 @@ theorem hasOwn_spec {n : Nat} {h : σ} {fo : ObjId} {bd : BuiltinData} {o : ObjI
     simp [objProtoHasOwnProperty, arg, hasOwnProperty, toPropertyKey, toObject, toObj, M.bind_apply, Pure.pure, M.pure]
     rw [Obj'.getOwnProperty_entry o (.str k) _ (by exact ho) (by exact hok)]
     rfl
-  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl, rfl⟩
+  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl, rfl⟩
 
 end
 

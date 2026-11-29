@@ -124,6 +124,7 @@ theorem frame_push {fp : Footprint} (st : State) (W : Obj) : Frame fp st (st.wit
   realms_eq := by simp [State.withHeap]
   jobs_prefix := ⟨#[], by simp [State.withHeap]⟩
   jobs_eq _ := by simp [State.withHeap]
+  jobHead_eq := by simp [State.withHeap]
 
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
@@ -186,7 +187,7 @@ theorem indexOf_none_spec {n : Nat} {h : σ} {fo : ObjId} {bd : BuiltinData} {st
     have hno' : str.indexOf t 0 = none := hno
     rw [hno']
     rfl
-  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl⟩
+  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl⟩
 
 end
 

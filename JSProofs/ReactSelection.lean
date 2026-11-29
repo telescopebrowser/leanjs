@@ -30,7 +30,7 @@ theorem toLower_spec {n : Nat} {h : σ} {fo : ObjId} {bd : BuiltinData} {str : J
     simp [ES.Builtins.Text.stringCase, ES.Builtins.Text.thisStr, toStr, Value.isNullish, M.bind_apply, Pure.pure]
     rw [maxDepth_eq]
     simp [toJSString, M.bind_apply, Pure.pure, M.pure]
-  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl⟩
+  case post => exact ⟨rfl, frame_same rfl rfl rfl rfl rfl, by first | omega | (simp; omega) | simp, rfl⟩
 
 @[simp] theorem envEntry_withHeap (s : State) (f : Array Obj → Array Obj) (e : EnvId) :
     (s.withHeap f).envEntry e = s.envEntry e := rfl

@@ -239,7 +239,8 @@ theorem frame_setEnv_func_onlyAt {fp : Footprint} {s u : State} {e : EnvId} (hF 
     obj_eq := fun o' ho hn => by simpa [State.objEntry, State.setEnv] using hF.obj_eq o' ho hn
     realms_eq := by simpa [State.setEnv] using hF.realms_eq
     jobs_prefix := by simpa [State.setEnv] using hF.jobs_prefix
-    jobs_eq := fun hj => by simpa [State.setEnv] using hF.jobs_eq hj }
+    jobs_eq := fun hj => by simpa [State.setEnv] using hF.jobs_eq hj
+    jobHead_eq := by simpa [State.setEnv] using hF.jobHead_eq }
   · by_cases hei : e = i
     · subst hei
       rw [State.setEnv_envEntry_self _ _ _ heu]
@@ -372,6 +373,7 @@ theorem frame_drop {fp fp' : Footprint} {s w : State} (hF : Frame fp s w)
   realms_eq := hF.realms_eq
   jobs_prefix := hF.jobs_prefix
   jobs_eq h' := hF.jobs_eq (hj h')
+  jobHead_eq := hF.jobHead_eq
 end Logic
 
 namespace Logic

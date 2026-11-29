@@ -18,8 +18,8 @@ namespace ReactReconcileImpl
 /-- A frame from `s` carried on to a state `W` that agrees with `w` on everything `s` had. -/
 theorem frame_of_agree' {fp : Footprint} {s w W : State} (hF : Frame fp s w)
     (he : ∀ e, e < s.envs.size → W.envEntry e = w.envEntry e) (ho : ∀ o, o < s.heap.size → W.objEntry o = w.objEntry o)
-    (hE : w.envs.size ≤ W.envs.size) (hH : w.heap.size ≤ W.heap.size) (hr : W.realms = w.realms) (hj : W.jobs = w.jobs) :
-    Frame fp s W where
+    (hE : w.envs.size ≤ W.envs.size) (hH : w.heap.size ≤ W.heap.size) (hr : W.realms = w.realms) (hj : W.jobs = w.jobs)
+    (hjh : W.jobHead = w.jobHead) : Frame fp s W where
   envs_le := Nat.le_trans hF.envs_le hE
   heap_le := Nat.le_trans hF.heap_le hH
   env_agree e h := by rw [he e h]; exact hF.env_agree e h
@@ -29,6 +29,7 @@ theorem frame_of_agree' {fp : Footprint} {s w W : State} (hF : Frame fp s w)
   realms_eq := by rw [hr]; exact hF.realms_eq
   jobs_prefix := by rw [hj]; exact hF.jobs_prefix
   jobs_eq h := by rw [hj]; exact hF.jobs_eq h
+  jobHead_eq := by rw [hjh]; exact hF.jobHead_eq
 
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
@@ -248,9 +249,10 @@ theorem click_spec_c {n : Nat}
     simp only [js_simp, Nat.ne_of_lt he, Nat.ne_of_gt he, Nat.ne_of_lt (Nat.lt_succ_of_lt he),
       Nat.ne_of_gt (Nat.lt_succ_of_lt he), ↓reduceIte, he, Nat.lt_succ_of_lt he, Nat.lt_succ_of_lt (Nat.lt_succ_of_lt he)]
   have hw1j : w1.jobs = s.jobs := by rw [hF1.jobs_eq rfl]; rfl
+  have hw1jh : w1.jobHead = s.jobHead := by rw [hF1.jobHead_eq]; rfl
   have hw1R : w1.realms = s.realms := by rw [hF1.realms_eq]; rfl
   have hFw1 : Frame {} s w1 := frame_of_agree' (frame_refl {} s) hw1all (fun o ho => hw1o o ho)
-    (by have := hF1.envs_le; simp only [js_simp] at this; omega) hw1z hw1R hw1j
+    (by have := hF1.envs_le; simp only [js_simp] at this; omega) hw1z hw1R hw1j hw1jh
   js [hpn, hv, hl, ha, hIenv, hE, hE1, hne, Ne.symm hne, hEe, hG, hG1, hneG, Ne.symm hneG, hGe, hRnF, hRnE, hRnC, hGFr, hGFrv, hGEl, hGElv, hEl, hElk, hEltyp, hElkey, hElty, hElp, hH, hHk, hHkey, hHet, hH_sibling, hFE1, hFE2, beq_self_eq_true, hE2, hG2, hnE2, hnG2, Ne.symm hnE2, Ne.symm hnG2, FDI.fdiCtx, Sem.inner, hw1eA, hw1eB, hw1eU, hw1eG, hw1E, hw1o, hw1f, Nat.lt_of_succ_lt hw1E, Nat.lt_trans hE1 hw1E, Nat.lt_trans hG1 hw1E, hRUF, hRUFv, hU, hUk, hRDel, hRPl, hRPlv, hX, hXk, hC, hCk]
   -- (`useFiber(currentFirstChild, newChild.props)`: the alternate reused)
   refine ⟨Nat.lt_of_lt_of_le hEl hw1z, by js_norm [CallableC, hw1o, hU, hUk, Nat.lt_of_lt_of_le hU hw1z], ?_⟩

@@ -33,7 +33,7 @@ theorem mathFn1_spec {n : Nat} {h : σ} {fo : ObjId} {bd : BuiltinData} {t : Val
     simp only [ES.Builtins.Text.mathFn1, M.bind_eq, M.bind_apply, ES.arg]
     rw [show (#[Value.num x][0]?.getD Value.undefined) = .num x from rfl, toNum_num']
     rfl
-  exact wp_of_eq he ⟨rfl, frame_same rfl rfl rfl rfl, by simp; omega, rfl⟩
+  exact wp_of_eq he ⟨rfl, frame_same rfl rfl rfl rfl rfl, by simp; omega, rfl⟩
 
 set_option maxRecDepth 100000 in
 /-- `Math.clz32(2)` is 30. -/
