@@ -22,7 +22,7 @@ partial def walk (es : List Expr) (acc : Array Expr) (fin : Option Expr) (k : Ar
   | [], _ | _, 0 => k acc fin
   | e :: rest, fuel + 1 =>
     let e := e.headBeta
-    if e.isAppOfArity ``Logic.Frame 3 then
+    if e.isAppOfArity ``Logic.Frame 3 || e.isAppOfArity ``Logic.Facts.holds 2 then
       if e.hasLooseBVars then walk rest acc fin k fuel else walk rest (acc.push e) fin k fuel
     else if e.isAppOfArity ``And 2 then walk (e.appFn!.appArg! :: e.appArg! :: rest) acc fin k fuel
     else if e.isAppOfArity ``Exists 2 then walk (e.appArg! :: rest) acc fin k fuel
@@ -109,6 +109,8 @@ elab "#carry_report " id:ident : command => liftTermElabM do
     let some elems ← Logic.FactsForm.listElems L 4096 | throwError "facts not a list"
     walk [concl] #[] none fun frames fin => do
       let some w := fin | throwError "no final state"
+      let factLists := frames.filter (·.isAppOfArity ``Logic.Facts.holds 2)
+      let frames := frames.filter (·.isAppOfArity ``Logic.Frame 3)
       logInfo m!"{frames.size} frames; final state {w}"
       let edges := frames.map fun f => (f, f.appFn!.appArg!, f.appArg!)
       -- a path s → w (breadth first over the frames' sources and targets)
@@ -159,5 +161,86 @@ elab "#carry_report " id:ident : command => liftTermElabM do
           let n := m.fold (fun a _ v => a + v) 0
           let srt := m.toArray.qsort (fun a b => a.2 > b.2)
           logInfo m!"WHY {r} ({n}): {srt.toList.take 60}"
+        -- the conclusion's own facts carried to the end: which written start facts they restate (a fact on the same
+        -- object and key)
+        let reach (a : Expr) : Option (Array Nat) := Id.run do
+          let mut seen : Array Expr := #[a]
+          let mut via : Array (Option (Nat × Nat)) := #[none]
+          let mut i := 0
+          let mut found : Option Nat := if a == w then some 0 else none
+          while i < seen.size && found.isNone do
+            for j in [:edges.size] do
+              let (_, x, y) := edges[j]!
+              if x == seen[i]! && !seen.contains y then
+                seen := seen.push y; via := via.push (some (j, i))
+                if y == w then found := some (seen.size - 1)
+            i := i + 1
+          let some fi := found | return none
+          let mut path : Array Nat := #[]
+          let mut cur := fi
+          for _ in [:seen.size] do
+            match via[cur]! with
+            | some (j, q) => path := path.push j; cur := q
+            | none => break
+          return some path.reverse
+        let mut endFacts : Array Expr := #[]
+        let mut nLists := 0
+        for fl0 in factLists do
+          let X := fl0.appArg!
+          let some path := reach X | logInfo m!"no path from {X}"; continue
+          -- (the list unfolded: a post's `PL` is a definition)
+          let L0 ← whnfD fl0.appFn!.appArg!
+          let fl := mkApp2 (mkConst ``Logic.Facts.holds) L0 X
+          nLists := nLists + 1
+          let some fs ← Logic.FactsForm.listElems L0 4096 | logInfo m!"list at {X} not a list"; continue
+          logInfo m!"list at {X}: {fs.size} facts, path {path.size} frames"
+          if path.isEmpty then endFacts := endFacts ++ fs; continue
+          let tys := path.map fun j => edges[j]!.1
+          let r ← withLocalDeclsDND ((tys.push fl).map fun t => (`h, t)) fun hs2 => do
+            let mut pf2 := hs2[0]!
+            for h in (hs2.extract 1 (hs2.size - 1)) do pf2 ← mkAppM ``Logic.frame_trans #[pf2, h]
+            let (L3, _, _, _) ← Logic.FactsForm.carry hs2.back! pf2
+            let kept3 := (← Logic.FactsForm.listElems L3 4096).getD #[]
+            -- (why the others are not carried, against this path's footprint)
+            let fp3 := (← whnfR (← inferType pf2)).appFn!.appFn!.appArg!
+            let props3 ← ((do (← listOf (← mkAppM ``Logic.Footprint.props #[fp3])).filterMapM pairOf) : MetaM _)
+            let binds3 ← ((do (← listOf (← mkAppM ``Logic.Footprint.binds #[fp3])).filterMapM pairOf) : MetaM _)
+            let mut why3 : Std.HashMap String (Std.HashMap String Nat) := {}
+            for f in fs do
+              unless kept3.contains f do
+                let r ← whyDropped f props3 binds3
+                let t ← factTag f
+                let m := why3.getD r {}
+                why3 := why3.insert r (m.insert t (m.getD t 0 + 1))
+            for (r, m) in why3.toList do
+              logInfo m!"  {X} → end, {r}: {(m.toArray.qsort (fun a b => a.2 > b.2)).toList.take 40}"
+            pure kept3
+          endFacts := endFacts ++ r
+        let place (f : Expr) : TermElabM (Option (Name × Expr × Expr)) := do
+          let f ← whnfR f
+          let c := f.getAppFn.constName?.getD .anonymous
+          if c == ``Logic.Fact.prop || c == ``Logic.Fact.propP then
+            return some (`prop, ← instantiateMVars (f.getArg! 0), ← instantiateMVars (f.getArg! 1))
+          if c == ``Logic.Fact.bind then
+            return some (`bind, ← instantiateMVars (f.getArg! 0), ← instantiateMVars (f.getArg! 2))
+          return none
+        let endPlaces ← endFacts.filterMapM place
+        let mut restated : Std.HashMap String Nat := {}
+        let mut missing : Std.HashMap String Nat := {}
+        for f in elems do
+          unless kept.contains f do
+            if (← whyDropped f props binds) != "written" then continue
+            let some (c, o, k) ← place f | continue
+            let t ← factTag f
+            let mut hit := false
+            for (c', o', k') in endPlaces do
+              if c == c' && o == o' then
+                if ← sameKey k k' then hit := true; break
+            if hit then restated := restated.insert t (restated.getD t 0 + 1)
+            else missing := missing.insert t (missing.getD t 0 + 1)
+        let nR := restated.fold (fun a _ v => a + v) 0
+        let nM := missing.fold (fun a _ v => a + v) 0
+        logInfo m!"POST: {endFacts.size} facts at the end from {nLists} of the conclusion's {factLists.size} lists; written start facts restated {nR}, not {nM}"
+        logInfo m!"NOT RESTATED: {(missing.toArray.qsort (fun a b => a.2 > b.2)).toList.take 80}"
 
 end Logic.FactsCarry
