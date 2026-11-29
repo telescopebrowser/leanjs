@@ -282,7 +282,9 @@ theorem root_spec_c {n : Nat}
       (w.objEntry e_C1).props.get? (.str "ref") = some (.data (e_vR) true e_e14 e_c14) ∧
       (w.objEntry e_C1).props.get? (.str "refCleanup") = some (.data (e_vRC) true e_e15 e_c15) ∧
       (w.objEntry e_C1).props.get? (.str "return") = some (.data (.obj X) true e_re e_rc) ∧
-      (w.objEntry X).props.get? (.str "child") = some (.data (.obj e_C1) true e_xce e_xcc) := by
+      (w.objEntry X).props.get? (.str "child") = some (.data (.obj e_C1) true e_xce e_xcc) ∧
+      -- (`unitOfWork.memoizedProps = unitOfWork.pendingProps`: the root's are null)
+      (w.objEntry X).props.get? (.str "memoizedProps") = some (.data .null true mpe mpc) := by
   apply wp_callGen PUWGen.performUnitOfWork_eq (by decide) hlt hk (by omega) hcls hmode
     (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
   have hpn : d.code.info.fdi.paramNames = #[JSStr.ofString "unitOfWork"] := by rw [hcode]; rfl
@@ -322,6 +324,7 @@ theorem root_spec_c {n : Nat}
       rw [props_frame hF1 (by simpa using e_hX) (by simp [x_VS_X, x_a_RI_X, x_a_CF_X, x_a_CS_X, x_b_Cu_X, x_Cx_X, e_n_X_C1, Ne.symm e_n_X_C1])]; simpa using hXmp
     js [hE1, hGk1, hEw1, hWd, hWIP1, g_WIP, g_WIPm, g_WIPv, hX1, hXk1, hXpp1, hXmp1, Nat.ne_of_lt hE1, Nat.lt_succ_of_lt hE1, Nat.ne_of_lt hGk1, Nat.lt_succ_of_lt hGk1, hG, hGe, g_BW, g_BWv, h_BW, h_BWk, g_ERL, g_ERLv, g_WIP, g_WIPm, g_WIPv, hXa, hXmp, e_hX, e_hXk, e_hH, e_hHk, x_BW_X, x_BW_H, Ne.symm x_BW_X, Ne.symm x_BW_H, hpn, hv, hl, ha, hne, Ne.symm hne, hG1, FDI.fdiCtx, Sem.inner]
     all_goals (repeat' apply And.intro)
+    all_goals (try (simp only [js_simp]; done))
     all_goals first | omega | (simp only [js_simp] at *; omega) | skip
     case' _ => skip
     all_goals first | (refine ⟨_, rfl, ⟨{ bdWIP with value := some (.obj e_C1) }, by simp [Std.HashMap.getElem?_modify, hWIP1, g_WIP], rfl, g_WIPm⟩, ⟨bdI, by simp [Std.HashMap.getElem?_modify, hbdI], hbdv, hbdm⟩, ⟨bdH, by simp [Std.HashMap.getElem?_modify, hbdH], hbdHv⟩, ⟨bdD, by simp [Std.HashMap.getElem?_modify, hbdD], hbdDm, hbdDv⟩⟩) | exact s0 | exact s1 | exact s2 | exact s3 | exact sRI | exact sCF | exact sCS | exact sCu | exact sCx | (js_norm [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, e_n_X_C1, Ne.symm e_n_X_C1, s0, s1, s2, s3, sRI, sCF, sCS, sCu, sCx, x_VS_X, x_a_RI_X, x_a_CF_X, x_a_CS_X, x_b_Cu_X, x_Cx_X, Ne.symm x_VS_X, Ne.symm x_a_RI_X, Ne.symm x_a_CF_X, Ne.symm x_a_CS_X, Ne.symm x_b_Cu_X, Ne.symm x_Cx_X, hX1]; done) | skip

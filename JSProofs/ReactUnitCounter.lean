@@ -613,6 +613,8 @@ theorem counter_unit_spec_c {n : Nat}
         some (.data (.str (JSStr.ofString "Count: " ++ numberToJSStr xE ++ JSStr.ofString "")) true true true) ∧
       (w.objEntry C1).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true lw lc) ∧
       (w.objEntry C1).props.get? (.str "flags") = some (.data (.num (numberBinOp .bitOr fl1 (F64.fin false 4503599627370496 (-52)))) true fe fc) ∧
+      -- (`unitOfWork.memoizedProps = unitOfWork.pendingProps`)
+      (w.objEntry C1).props.get? (.str "memoizedProps") = some (.data (.obj Pp) true mpe' mpc') ∧
       (w.objEntry RSI).props.get? (.str "H") = some (.data vCO true re rc) ∧
       (w.objEntry C).kind.isPlain = true ∧ C < w.heap.size ∧ s.heap.size ≤ C ∧
       ∃ F, ReactNewProps.NewProps w C F OP (JSStr.ofString "Count: " ++ numberToJSStr xE ++ JSStr.ofString "") := by
