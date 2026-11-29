@@ -15,6 +15,7 @@ open Std (HashMap)
 
 namespace ReactIdleJob
 
+
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ → Prop}
 
@@ -267,6 +268,21 @@ theorem microtask_idle {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value
     (hClock := fun w' hF' => hClock w' (by simpa [Footprint.union] using frame_trans hF hF'))
     (hf := by omega) (hHI := hHI1))
     fun v w' h' ⟨_, ⟨hFj, hId⟩, _⟩ => ⟨frame_restore (frame_trans hF hFj) s, hId⟩
+
+
+set_option maxHeartbeats 4000000 in
+/-- The follow-up job from `IdleReady`: React's callback `c` (`QueuedB`'s), the host's clock at the job. -/
+theorem of_ready {m : Nat} {h : σ} {s : State} {g : EnvId} {oG : Option EnvId} {R fo : ObjId} {gS : EnvId}
+    {Pf fPN : ObjId} {c : ObjId} {e : EnvId} {tm : F64}
+    (hRd : ReactMicrotaskClick.IdleReady s g oG R fo gS Pf fPN) (hcb : ReactSchedTask.Callback s c e g)
+    (hClock : ∀ w, Frame (ReactProcessRoot.fpA g) s w →
+      SchedulerNow.HostReads eng answer HI (m + 1) fPN (.obj Pf) #[] (.num tm) w 5)
+    (hf : 410 ≤ s.fuel) (hHI : HI h) :
+    WP eng answer (m + 4) h (callImpl eng (.obj c) .undefined #[]) s fun v w _ =>
+      v = .undefined ∧ Frame (({} : Footprint).union (fpJob g R)) s w ∧ Idle w g oG := by
+  obtain ⟨d, d, bG, bdM, bdD, bdC, bdF, bdS, bdN, bdT, bdP0, bdL, bdI, bdW, bdRL, bdG, A, fN, fT, fL, fG, dN, dT, dL, dG, wl, fl, bS, oS, bdLP, PfP, bPN, pfw, pfe, pfc, cp, re, rc, sw, se, sc, pw, pe, pc, xw, xe, xc, lw, le, lc, cw, ce, cc, tw, te, tc, ne, nc, qe, qc, bdX, bdPRS, ec, hdenv, hGX, hGXv, hec, hGPRS, hGPRSv, hlt, hk, hcode, hcls, hmode, hG, hGe, hGM, hGMm, hGMv, hGD, hGDm, hGDv, hGC, hGCv, hGF, hGFv, hGFm, hGS, hGSm, hGSv, hGN, hGNv, hGT, hGTv, hGP0, hGP0v, hGL, hGLv, hGI, hGIv, hGW, hGWv, hGRL, hGRLv, hGG, hGGv, hNo, hNk, hNcode, hNcls, hNmode, hNenv, hTo, hTk, hTcode, hTcls, hTmode, hTenv, hLo, hLk, hLcode, hLcls, hLmode, hLenv, hGo, hGk, hGcode, hGcls, hGmode, hgS, hgSg, hSe, hSLP, hSLPv, hPf, hPfk, hPfn0, hPfp, hPfP, hPfPk, hPfn, hPNo, hPNk, hR, hRk, hRF, hRG, hRn, hRs, hRi, hRx, hRp, hRc, hRt, hRnode, hRq⟩ := hRd
+  subst hdenv
+  exact microtask_idle (m := m) (t := .undefined) hcb hGX hGXv hec hGPRS hGPRSv hlt hk hcode hcls hmode hG hGe hGM hGMm hGMv hGD hGDm hGDv hGC hGCv hGF hGFv hGFm hGS hGSm hGSv hGN hGNv hGT hGTv hGP0 hGP0v hGL hGLv hGI hGIv hGW hGWv hGRL hGRLv hGG hGGv hNo hNk hNcode hNcls hNmode hNenv hTo hTk hTcode hTcls hTmode hTenv hLo hLk hLcode hLcls hLmode hLenv hGo hGk hGcode hGcls hGmode hgS hgSg hSe hSLP hSLPv hPf hPfk hPfn0 hPfp hPfP hPfPk hPfn hPNo hPNk hR hRk hRF hRG hRn hRs hRi hRx hRp hRc hRt hRnode hRq hClock hf hHI
 
 end
 

@@ -23,6 +23,106 @@ open Std (HashMap)
 
 namespace ReactMicrotaskClick
 
+
+/-- **Where the follow-up job can start**: `microtask_idle`'s premises at `s` (all but the callback, the host's clock,
+fuel and the host's invariant), its module record `g`, root `R`, `processRootScheduleInMicrotask` `fo`, and the
+scheduler's record and clock (`gS`, `Pf`, `fPN`) named. -/
+def IdleReady (s : State) (g : EnvId) (oG : Option EnvId) (R fo : ObjId) (gS : EnvId) (Pf fPN : ObjId) : Prop :=
+  ∃ (d : FuncData) (d : FuncData) (bG : HashMap JSStr Binding) (bdM : Binding) (bdD : Binding) (bdC : Binding) (bdF : Binding) (bdS : Binding) (bdN : Binding) (bdT : Binding) (bdP0 : Binding) (bdL : Binding) (bdI : Binding) (bdW : Binding) (bdRL : Binding) (bdG : Binding) (A : ObjId) (fN : ObjId) (fT : ObjId) (fL : ObjId) (fG : ObjId) (dN : FuncData) (dT : FuncData) (dL : FuncData) (dG : FuncData) (wl : Value) (fl : Bool) (bS : HashMap JSStr Binding) (oS : Option EnvId) (bdLP : Binding) (PfP : ObjId) (bPN : BuiltinData) (pfw : Bool) (pfe : Bool) (pfc : Bool) (cp : Value) (re : Bool) (rc : Bool) (sw : Bool) (se : Bool) (sc : Bool) (pw : Bool) (pe : Bool) (pc : Bool) (xw : Bool) (xe : Bool) (xc : Bool) (lw : Bool) (le : Bool) (lc : Bool) (cw : Bool) (ce : Bool) (cc : Bool) (tw : Bool) (te : Bool) (tc : Bool) (ne : Bool) (nc : Bool) (qe : Bool) (qc : Bool) (bdX : Binding) (bdPRS : Binding) (ec : F64),
+    d.env = g ∧
+    bG[JSStr.ofString "executionContext"]? = some bdX ∧
+    bdX.value = some (.num ec) ∧
+    isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 6755399441055744 (-50)))) = true ∧
+    bG[JSStr.ofString "processRootScheduleInMicrotask"]? = some bdPRS ∧
+    bdPRS.value = some (.obj fo) ∧
+    fo < s.heap.size ∧
+    (s.objEntry fo).kind = .func d ∧
+    d.code = PRSGen.processRootScheduleInMicrotask_func ∧
+    d.isClassCtor = false ∧
+    d.thisMode = .strict ∧
+    d.env < s.envs.size ∧
+    Scope.declLike? (s.envEntry d.env) = some (bG, oG) ∧
+    bG[JSStr.ofString "mightHavePendingSyncWork"]? = some bdM ∧
+    bdM.mutable = true ∧
+    bdM.value.isSome = true ∧
+    bG[JSStr.ofString "didScheduleMicrotask"]? = some bdD ∧
+    bdD.mutable = true ∧
+    bdD.value.isSome = true ∧
+    bG[JSStr.ofString "currentEventTransitionLane"]? = some bdC ∧
+    bdC.value = some (.num (F64.fin false 0 (-1074))) ∧
+    bG[JSStr.ofString "firstScheduledRoot"]? = some bdF ∧
+    bdF.value = some (.obj R) ∧
+    bdF.mutable = true ∧
+    bG[JSStr.ofString "lastScheduledRoot"]? = some bdS ∧
+    bdS.mutable = true ∧
+    bdS.value.isSome = true ∧
+    bG[JSStr.ofString "now"]? = some bdN ∧
+    bdN.value = some (.obj fN) ∧
+    bG[JSStr.ofString "scheduleTaskForRootDuringMicrotask"]? = some bdT ∧
+    bdT.value = some (.obj fT) ∧
+    bG[JSStr.ofString "pendingEffectsStatus"]? = some bdP0 ∧
+    bdP0.value = some (.num (F64.fin false 0 (-1074))) ∧
+    bG[JSStr.ofString "flushSyncWorkAcrossRoots_impl"]? = some bdL ∧
+    bdL.value = some (.obj fL) ∧
+    bG[JSStr.ofString "isFlushingWork"]? = some bdI ∧
+    bdI.value = some (.bool fl) ∧
+    bG[JSStr.ofString "workInProgressRoot"]? = some bdW ∧
+    bdW.value = some .null ∧
+    bG[JSStr.ofString "workInProgressRootRenderLanes"]? = some bdRL ∧
+    bdRL.value = some wl ∧
+    bG[JSStr.ofString "getNextLanes"]? = some bdG ∧
+    bdG.value = some (.obj fG) ∧
+    fN < s.heap.size ∧
+    (s.objEntry fN).kind = .func dN ∧
+    dN.code = NOWGen.fn0_func ∧
+    dN.isClassCtor = false ∧
+    dN.thisMode = .strict ∧
+    dN.env = gS ∧
+    fT < s.heap.size ∧
+    (s.objEntry fT).kind = .func dT ∧
+    dT.code = STRGen.scheduleTaskForRootDuringMicrotask_func ∧
+    dT.isClassCtor = false ∧
+    dT.thisMode = .strict ∧
+    dT.env = d.env ∧
+    fL < s.heap.size ∧
+    (s.objEntry fL).kind = .func dL ∧
+    dL.code = FSWGen.flushSyncWorkAcrossRoots_impl_func ∧
+    dL.isClassCtor = false ∧
+    dL.thisMode = .strict ∧
+    dL.env = d.env ∧
+    fG < s.heap.size ∧
+    (s.objEntry fG).kind = .func dG ∧
+    dG.code = GNLGen.getNextLanes_func ∧
+    dG.isClassCtor = false ∧
+    dG.thisMode = .strict ∧
+    gS < s.envs.size ∧
+    gS ≠ d.env ∧
+    Scope.declLike? (s.envEntry gS) = some (bS, oS) ∧
+    bS[JSStr.ofString "localPerformance"]? = some bdLP ∧
+    bdLP.value = some (.obj Pf) ∧
+    Pf < s.heap.size ∧
+    (s.objEntry Pf).kind.isPlain = true ∧
+    (s.objEntry Pf).props.get? (.str "now") = none ∧
+    (s.objEntry Pf).proto = .obj PfP ∧
+    PfP < s.heap.size ∧
+    (s.objEntry PfP).kind.isPlain = true ∧
+    (s.objEntry PfP).props.get? (.str "now") = some (.data (.obj fPN) pfw pfe pfc) ∧
+    fPN < s.heap.size ∧
+    (s.objEntry fPN).kind = .builtin bPN ∧
+    R < s.heap.size ∧
+    (s.objEntry R).kind.isPlain = true ∧
+    R ≠ fL ∧
+    R ≠ fG ∧
+    (s.objEntry R).props.get? (.str "next") = some (.data .null true re rc) ∧
+    (s.objEntry R).props.get? (.str "suspendedLanes") = some (.data (.num (F64.fin false 0 (-1074))) sw se sc) ∧
+    (s.objEntry R).props.get? (.str "pingedLanes") = some (.data (.num (F64.fin false 0 (-1074))) pw pe pc) ∧
+    (s.objEntry R).props.get? (.str "expirationTimes") = some (.data (.obj A) xw xe xc) ∧
+    (s.objEntry R).props.get? (.str "pendingLanes") = some (.data (.num (F64.fin false 0 (-1074))) lw le lc) ∧
+    (s.objEntry R).props.get? (.str "cancelPendingCommit") = some (.data .null cw ce cc) ∧
+    (s.objEntry R).props.get? (.str "timeoutHandle") = some (.data (.num (F64.fin false 4503599627370496 (-52)).neg) tw te tc) ∧
+    (s.objEntry R).props.get? (.str "callbackNode") = some (.data .null true ne nc) ∧
+    (s.objEntry R).props.get? (.str "callbackPriority") = some (.data cp true qe qc)
+
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ → Prop}
 
