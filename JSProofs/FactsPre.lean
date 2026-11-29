@@ -8,11 +8,14 @@ For a theorem `T : ∀ xs, p₁ → … → pₖ → C` (its binders `xs`, its p
 
 - `T.PreAll xs : Prop`, the premises' conjunction, over all of `T`'s non-proof binders;
 - `T.ofPreAll : ∀ xs, T.PreAll xs → C`;
-- `T.Pre ks : Prop`, `T.PreAll` with every binder but the kept ones `ks` (and those their types name) quantified
-  existentially;
+- `T.W ks`, a structure with a field per binder but the kept ones `ks` (and those their types name), and
+  `T.PreW ks w`, `T.PreAll` with those binders `w`'s fields;
+- `T.Pre ks : Prop := ∃ w, T.PreW ks w`;
+- `T.ofPreW : ∀ ks w, T.PreW ks w → C`, `C` for `w`'s fields; when `C` is a `WP`, `T.Post ks w` its postcondition;
 
-A run from `T.Pre` takes the witnesses and applies `T.ofPreAll`; a theorem that unpacks the thousands of existentials
-generically is left out (the kernel checks such a term slowly, and a proof across runs builds its witnesses explicitly).
+A run from `T.Pre` takes the one witness `w` and applies `T.ofPreW`. (Thousands of nested existentials instead: a
+theorem unpacking them is too slow for the kernel, an hour at 7.5 GB for `counter_top`'s 4536.) The structure's
+projections are cheap only while no field's type names another field, which `facts_pre` checks.
 Thousands of binders nest deep: use it under `set_option maxRecDepth 200000`.
 
 What an inductive invariant across runs of `T` starts from: `T.Pre` of a run's state (kept: the state and the host's),
@@ -60,10 +63,13 @@ elab "facts_pre " id:ident " keeping" ks:ident+ : command => liftTermElabM do
     addDecl (.thmDecl { name := n ++ `ofPreAll, levelParams := ci.levelParams, type := ty, value := val })
     -- `Pre ks := ∃ others, PreAll vars`
     -- (and every binder a kept one's type names: `h : σ` keeps `σ`)
-    -- (the first binder of each kept name: a long theorem reuses names)
     let mut keepSet : Array Expr := #[]
+    -- (of the binders named `k`, the one `T`'s conclusion names, else the first: a long theorem reuses names)
     for k in keep do
-      if let some v ← vars.findM? (fun v => return (← v.fvarId!.getUserName) == k) then keepSet := keepSet.push v
+      let named ← vars.filterM (fun v => return (← v.fvarId!.getUserName) == k)
+      match named.find? (fun v => concl.containsFVar v.fvarId!) <|> named[0]? with
+      | some v => keepSet := keepSet.push v
+      | none => pure ()
     let mut changed := true
     while changed do
       changed := false
@@ -73,9 +79,45 @@ elab "facts_pre " id:ident " keeping" ks:ident+ : command => liftTermElabM do
           keepSet := keepSet.push v; changed := true
     let kept := vars.filter (keepSet.contains ·)
     let others := vars.filter (!keepSet.contains ·)
-    let body ← others.foldrM (fun x acc => do mkAppM ``Exists #[← mkLambdaFVars #[x] acc]) allApp
+    -- (the witnesses as one structure `W ks`, a field per quantified binder: its projections are cheap for the kernel
+    -- only while no field's type names another field, checked here)
+    let otherIds := others.map (·.fvarId!)
+    for x in others do
+      let ty ← inferType x
+      if otherIds.any (fun i => i != x.fvarId! && ty.containsFVar i) then
+        throwError "{n}: the quantified binder {← x.fvarId!.getUserName} has a type naming another quantified binder"
+    let mut lvl : Level := levelOne
+    for x in others do lvl := mkLevelMax' lvl (← getLevel (← inferType x))
+    lvl := lvl.normalize
+    let wN := n ++ `W
+    let wTy ← mkForallFVars kept (mkSort lvl)
+    let wApp := mkAppN (mkConst wN lps) kept
+    let ctorTy ← mkForallFVars kept (← mkForallFVars others wApp)
+    addDecl (.inductDecl ci.levelParams kept.size [⟨wN, wTy, [⟨wN ++ `mk, ctorTy⟩]⟩] false)
+    -- `PreW ks w := PreAll vars`, each quantified binder `w`'s field
+    let (preWTy, preWVal, ofTy, ofVal) ← withLocalDeclD `w wApp fun w => do
+      let args := vars.map fun v => match others.idxOf? v with
+        | some i => Expr.proj wN i w
+        | none => v
+      let body := mkAppN (mkConst allN lps) args
+      let concl' := concl.replaceFVars others (others.mapIdx fun i _ => Expr.proj wN i w)
+      -- (`Post ks w`: a `WP` conclusion's postcondition, `w`'s fields for the quantified binders)
+      if concl'.isAppOf `Logic.WP then
+        let post := concl'.appArg!
+        addDecl (.defnDecl (mkDefinitionValEx (n ++ `Post) ci.levelParams (← mkForallFVars (kept.push w) (← inferType post))
+          (← mkLambdaFVars (kept.push w) post) (.regular 0) .safe []))
+      let preWApp := mkAppN (mkConst (n ++ `PreW) lps) (kept.push w)
+      withLocalDeclD `hw preWApp fun hw => do
+        return (← mkForallFVars (kept.push w) (mkSort .zero), ← mkLambdaFVars (kept.push w) body,
+          ← mkForallFVars (kept.push w) (← mkArrow preWApp concl'),
+          ← mkLambdaFVars ((kept.push w).push hw) (mkApp (mkAppN (mkConst (n ++ `ofPreAll) lps) args) hw))
+    addDecl (.defnDecl (mkDefinitionValEx (n ++ `PreW) ci.levelParams preWTy preWVal (.regular 0) .safe []))
+    addDecl (.thmDecl { name := n ++ `ofPreW, levelParams := ci.levelParams, type := ofTy, value := ofVal })
+    -- `Pre ks := ∃ w, PreW ks w`
+    let preBody ← withLocalDeclD `w wApp fun w => do
+      mkAppM ``Exists #[← mkLambdaFVars #[w] (mkAppN (mkConst (n ++ `PreW) lps) (kept.push w))]
     addDecl (.defnDecl (mkDefinitionValEx (n ++ `Pre) ci.levelParams (← mkForallFVars kept (mkSort .zero))
-      (← mkLambdaFVars kept body) (.regular 0) .safe []))
+      (← mkLambdaFVars kept preBody) (.regular 0) .safe []))
     logInfo m!"facts_pre: {n}.Pre over {kept.size} kept binders, {others.size} quantified, {props.size} premises"
 
 end Logic.FactsPre
