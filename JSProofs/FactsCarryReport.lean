@@ -100,9 +100,12 @@ def whyDropped (f : Expr) (props binds : Array (Expr × Expr)) : MetaM String :=
     if props.any (·.1 == o) then return "objAll" else return "distinct?"
   return "other"
 
-elab "#carry_report " id:ident : command => liftTermElabM do
-  let ci ← getConstInfo id.getId
+def carryReport (n : Name) (distinct : Bool) : TermElabM Unit := do
+  let ci ← getConstInfo n
   forallTelescope ci.type fun xs concl => do
+    if distinct then
+      Logic.FactsForm.topNeAllow.set (some (xs.map (·.fvarId!)))
+      Logic.FactsForm.topNes.set #[]
     let some s ← xs.findM? (fun x => return (← x.fvarId!.getUserName) == `s) | throwError "no s"
     let some hX ← xs.findM? (fun x => return (← inferType x).isAppOfArity ``Logic.Facts.holds 2) | throwError "no hX"
     let L := (← inferType hX).appFn!.appArg!
@@ -242,5 +245,15 @@ elab "#carry_report " id:ident : command => liftTermElabM do
         let nM := missing.fold (fun a _ v => a + v) 0
         logInfo m!"POST: {endFacts.size} facts at the end from {nLists} of the conclusion's {factLists.size} lists; written start facts restated {nR}, not {nM}"
         logInfo m!"NOT RESTATED: {(missing.toArray.qsort (fun a b => a.2 > b.2)).toList.take 80}"
+
+/-- `#carry_report T`: what `T`'s run carries by its frames, why the rest is not, which its post restates. -/
+elab "#carry_report " id:ident : command => liftTermElabM (carryReport id.getId false)
+
+/-- `#carry_report_distinct T`: the same, the carry allowed to assume two of `T`'s binders distinct (as `facts_top`'s
+distinct-object premises do; their number is reported). -/
+elab "#carry_report_distinct " id:ident : command => liftTermElabM do
+  carryReport id.getId true
+  logInfo m!"DISTINCT: {(← Logic.FactsForm.topNes.get).size} distinctness premises assumed"
+  Logic.FactsForm.topNeAllow.set none
 
 end Logic.FactsCarry
