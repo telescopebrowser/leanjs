@@ -70,8 +70,13 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
     (Q := fun x h => ReactFlushSync.After x d.env oG R cbFSR ∧
       (∃ a b c, (x.objEntry R).props.get? (.str "pendingLanes") = some (.data (.num (F64.fin false 0 (-1074))) a b c)) ∧
       (∃ e y fe, (∃ ws v, ReactCommitEntry.crw_comp.Post σ HI cEA cXA cdom cRSI cRDSI ckP cR1 cR2 cgP cbFSR cbEn fe { cD with env := d.env } ws oG R v y h) ∧ Frame ((ReactPerformWork.fpOwn e).union (ReactEnsureRoot.fpS d.env)) y x))
-    (PRu := fun x (_ : σ) => (∃ bm, ReactPerformWork.RenderDone x d.env oG R pH (.obj pX) bm .null .null (.bool false) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.bool false)) ∧ (∃ w3 w4, ReactRenderSync.EndBinds w3 d.env oG ec ∧ Frame (ReactFinishQueueing.fp d.env) w3 w4 ∧ ReactFinishQueueing.QueuesDone w4 d.env ∧ Frame {} w4 x) ∧ Facts.holds [Fact.bind d.env oG (JSStr.ofString "pendingEffectsLanes") (fun b => ∃ bd, b = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true)] x ∧ ∃ wL e e' Cn F, Frame ((((({} : Footprint).union (ReactRenderSync.fpPre d.env cRSI)).union (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH)).union (ReactRenderSync.fpOwn e')).union (Logic.Footprint.union (Logic.Footprint.union (ReactBeginRoot.fp d.env lVS lRI lCF lCS lCu lCx pX pFa) ⟨[(d.env, "workInProgress")], [(pX, .str "memoizedProps")], false⟩) (Logic.Footprint.union (Logic.Footprint.union (ReactBeginCounter.fpB d.env pFa lH0 pQo cRSI lX) ⟨[(d.env, "workInProgress")], [(pFa, .str "memoizedProps")], false⟩) (Logic.Footprint.union (ReactBeginButton.fpBB d.env lX) (Logic.Footprint.union ⟨[], [(lX, .str "memoizedProps")], false⟩ (ReactCompleteUnit.fpU d.env lVS lCu lCx lCS lCF lRI pX pFa lX)))))) s wL ∧ Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := d.env } oG pX pFa wR_e_fl wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc cRSI lOP (.obj C) wxE he hc lX wfl wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧
+    (PRu := fun x (_ : σ) => (∃ bm, ReactPerformWork.RenderDone x d.env oG R pH (.obj pX) bm .null .null (.bool false) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.bool false)) ∧ (∃ w3 w4, ReactRenderSync.EndBinds w3 d.env oG ec ∧ Frame (ReactFinishQueueing.fp d.env) w3 w4 ∧ ReactFinishQueueing.QueuesDone w4 d.env ∧ Frame {} w4 x) ∧ Facts.holds [Fact.bind d.env oG (JSStr.ofString "pendingEffectsLanes") (fun b => ∃ bd, b = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true)] x ∧ ∃ wL e e' Cn F, Frame ((((({} : Footprint).union (ReactRenderSync.fpPre d.env cRSI)).union (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH)).union (ReactRenderSync.fpOwn e')).union (Logic.Footprint.union (Logic.Footprint.union (ReactBeginRoot.fp d.env lVS lRI lCF lCS lCu lCx pX pFa) ⟨[(d.env, "workInProgress")], [(pX, .str "memoizedProps")], false⟩) (Logic.Footprint.union (Logic.Footprint.union (ReactBeginCounter.fpB d.env pFa lH0 pQo cRSI lX) ⟨[(d.env, "workInProgress")], [(pFa, .str "memoizedProps")], false⟩) (Logic.Footprint.union (ReactBeginButton.fpBB d.env lX) (Logic.Footprint.union ⟨[], [(lX, .str "memoizedProps")], false⟩ (ReactCompleteUnit.fpU d.env lVS lCu lCx lCS lCF lRI pX pFa lX)))))) s wL ∧ s.heap.size ≤ Cn ∧ s.heap.size ≤ F ∧ Cn < F ∧ Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := d.env } oG pX pFa wR_e_fl wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc cRSI lOP (.obj C) wxE he hc lX wfl wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧ Facts.holds [Fact.prop pX (.str (JSStr.ofString "flags")) (some (.data (.num (numberBinOp .bitAnd qfl (F64.fin false 5062151534280704 (-22)))) true qx2e qx2c)), Fact.prop pX (.str (JSStr.ofString "deletions")) (some (.data .null true qx4e qx4c)), Fact.prop pX (.str (JSStr.ofString "lanes")) (some (.data qvL true qx6e qx6c)), Fact.prop pX (.str (JSStr.ofString "sibling")) (some (.data qvS true qx12e qx12c))] wL ∧
       Frame ((ReactRenderSync.fpEnd e d.env cRSI).union (ReactFinishQueueing.fp d.env)) wL x)
+    -- (the commit's call over what the render leaves, as `PRu` states it: `finishedWork` is `pX`, so `crw_spec`'s `A`
+    -- unifies with it instead of staying an object of its own, whose facts would be read at the start)
+    (C0 := pH) (alt0 := .obj pX) (x01 := .null) (x02 := .null) (x03 := .bool false)
+    (x04 := .num (F64.fin false 0 (-1074))) (x05 := .num (F64.fin false 0 (-1074))) (x06 := .num (F64.fin false 0 (-1074)))
+    (x07 := .bool false)
     (P1 := fun w' (_ : σ) => ∃ w0, Frame (({} : Footprint).union (ReactRenderSync.fpPre d.env cRSI)) s w0 ∧
       Facts.holds [Fact.propP R (.str (JSStr.ofString "current")) (fun r => ∃ a b c, r = some (.data (.obj pH) a b c)),
         Fact.kindP R (fun K => K.isPlain = true),
@@ -84,6 +89,7 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
       Frame (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH) w0 w' ∧
       Facts.holds (ReactPrepareFresh.call_spec.PL { dPF with env := d.env } oG R pH pX pF pFa pQo pU qfl qhc qfl' qal qvT qvL qvC qvMP qvMS qvUQ qvS qvI qvR qvRC qhcle qhclc qx0e qx0c qx1e qx1c qx2e qx2c qx3e qx3c qx4e qx4c qx5e qx5c qx6e qx6c qx7e qx7c qx8e qx8c qx9e qx9c qx10e qx10c qx11e qx11c qx12e qx12c qx13e qx13c qx14e qx14c qx15e qx15c qqpe qqpc qune qunc qfle qflc qfale qfalc) w')
     (fpPF := (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH)) (kP := 400)
+  | hPRD := fun _ _ hp => hp.1
   | r_Prep => ReactPrepareFresh.call_spec (d := { dPF with env := d.env }) (oG := oG) (X := pX) (A := pA) (Qo := pQo)
       (U := pU) (F := pF) (Fa := pFa) (H := pH)
       (fl := qfl) (hc := qhc) (fl' := qfl') (al := qal) (vT := qvT) (vL := qvL) (vC := qvC) (vMP := qvMP) (vMS := qvMS) (vUQ := qvUQ) (vS := qvS) (vI := qvI) (vR := qvR) (vRC := qvRC) (hcle := qhcle) (hclc := qhclc) (x0e := qx0e) (x0c := qx0c) (x1e := qx1e) (x1c := qx1c) (x2e := qx2e) (x2c := qx2c) (x3e := qx3e) (x3c := qx3c) (x4e := qx4e) (x4c := qx4c) (x5e := qx5e) (x5c := qx5c) (x6e := qx6e) (x6c := qx6c) (x7e := qx7e) (x7c := qx7c) (x8e := qx8e) (x8c := qx8c) (x9e := qx9e) (x9c := qx9c) (x10e := qx10e) (x10c := qx10c) (x11e := qx11e) (x11c := qx11c) (x12e := qx12e) (x12c := qx12c) (x13e := qx13e) (x13c := qx13c) (x14e := qx14e) (x14c := qx14c) (x15e := qx15e) (x15c := qx15c) (qpe := qqpe) (qpc := qqpc) (une := qune) (unc := qunc) (fle := qfle) (flc := qflc) (fale := qfale) (falc := qfalc)
@@ -107,14 +113,19 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
       (VS := lVS) (RI := lRI) (CF := lCF) (CS := lCS) (Cu := lCu) (Cx := lCx) (K_d := { lKd with env := d.env }) (H0 := lH0) (Q := pQo) (RSI := cRSI) (U := pU) (un := (true, qune, qunc))
       (R_e_fl := wR_e_fl) (R_e_e3 := wR_e_e3) (R_e_e5 := wR_e_e5) (R_e_c3 := wR_e_c3) (R_e_c5 := wR_e_c5) (R_e_re := wR_e_re) (R_e_rc := wR_e_rc) (xE := wxE) (fl := wfl) (r_e2 := wr_e2) (r_c2 := wr_c2) (r_e3 := wr_e3) (r_c3 := wr_c3) (e5 := we5) (c5 := wc5) (e8 := we8) (c8 := wc8) (rew := wrew) (rec := wrec) (B_e3 := wB_e3) (B_se3 := wB_se3) (B_sc3 := wB_sc3) (B_le3 := wB_le3) (B_lc3 := wB_lc3)
       (re := he) (rc := hc) (vCO := .obj C)
-      with (2400 ≤ kW ∧ R ≠ lCu ∧ R ≠ lCS ∧ R ≠ lCF ∧ R ≠ lRI)
+      with (2400 ≤ kW ∧ R ≠ lCu ∧ R ≠ lCS ∧ R ≠ lCF ∧ R ≠ lRI ∧ pX ≠ pFa ∧ pX ≠ lX)
       by intro v w' h' hq
          have hq0 := hq
          obtain ⟨-, hF, hfu, hh, -⟩ := hq
-         obtain ⟨hkW, hn1, hn2, hn3, hn4⟩ := hob.get.2
+         obtain ⟨hkW, hn1, hn2, hn3, hn4, hn5, hn6⟩ := hob.get.2
          obtain ⟨w0, hF0, hPre0, hX0, hFP, hPL1⟩ := ‹∃ w0, Frame _ s w0 ∧ _›
          repeat (obtain ⟨_, hPL1⟩ := hPL1)
-         obtain ⟨Cn, F, hPLL, -⟩ := ReactWorkLoop.work_loop_comp.post_facts hq0
+         obtain ⟨Cn, F, hPLL, hRest⟩ := ReactWorkLoop.work_loop_comp.post_facts hq0
+         -- (the new props object and its handler are made by the render: fresh, which lets the commit's walk tell them
+         -- from every object of the start)
+         -- (`… ∧ Cn < F ∧ w.heap.size ≤ Cn`: the post's last conjuncts)
+         have hCnF : Cn < F := hRest.2.2.2.2.1
+         have hCnw := hRest.2.2.2.2.2
          have hX0f : Facts.holds [Fact.bind d.env oG (JSStr.ofString "executionContext")
              (fun b => ∃ bd, b = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true),
            Fact.bind d.env oG (JSStr.ofString "workInProgressTransitions") (fun b => ∃ bd, b = some bd ∧ bd.value = some .null)] w0 := by
@@ -159,14 +170,20 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
              exact ⟨⟨pH, .obj pX, bmR', .null, .null, .bool false, .num (F64.fin false 0 (-1074)), .num (F64.fin false 0 (-1074)), .num (F64.fin false 0 (-1074)), .bool false, hRD'⟩,
                ⟨bmR', hRD'⟩, ⟨w3, w4, hEBw, hFQ, hQD, frame_restore (frame_refl _ w4) c⟩,
                Facts.holds_cons (by facts_get hR1) Facts.holds_nil,
-               w', e, _, Cn, F, frame_trans (frame_trans (frame_trans hF0 hFP) hown) hF, hPLL, cE⟩
+               w', e, _, Cn, F, frame_trans (frame_trans (frame_trans hF0 hFP) hown) hF,
+               Nat.le_trans (Frame.heap_le (frame_trans (frame_trans hF0 hFP) hown)) hCnw,
+               Nat.le_trans (Frame.heap_le (frame_trans (frame_trans hF0 hFP) hown)) (Nat.le_trans hCnw (Nat.le_of_lt hCnF)),
+               hCnF, hPLL,
+               -- (the fiber `prepareFreshStack` reset, untouched by the loop in these fields: what the commit reads of it)
+               Facts.holds_cons (by facts_get hA1) (Facts.holds_cons (by facts_get hA1) (Facts.holds_cons (by facts_get hA1)
+                 (Facts.holds_cons (by facts_get hA1) Facts.holds_nil))), cE⟩
            facts_frame hA0 cE as hR0
            facts_frame hB0 cE as hRB
            obtain ⟨-, bmR, hdR⟩ : (Fact.record d.env oG).holds (w4.restore c) := by facts_get hR1
            refine ⟨bmR, ⟨hdR, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩⟩⟩
            all_goals first | facts_get hR1 | facts_get hRB | facts_get hR0 | exact ⟨_, _, _, by facts_get hR0⟩
   | hComplete => ReactCommitEntry.crw_comp (EA := cEA) (XA := cXA) (dom := cdom) (RSI := cRSI) (RDSI := cRDSI) (kP := ckP)
-      (R1 := cR1) (R2 := cR2) (gP := cgP) (bFSR := cbFSR) (bEn := cbEn) (fEn := fE) (d := { cD with env := d.env }) (oG := oG)
+      (A := pX) (R1 := cR1) (R2 := cR2) (gP := cgP) (bFSR := cbFSR) (bEn := cbEn) (fEn := fE) (d := { cD with env := d.env }) (oG := oG)
       with (59400 + 100 ≤ kC)
       by intro v w' h' hq
          have hq0 := hq
@@ -191,7 +208,7 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
       rintro v' w' h' ⟨hS, hfu, hA, hPL, hPu', hh⟩
       exact ⟨hS, hfu, ⟨hA, hPL, hPu'⟩, by rw [hh]; exact hHI1⟩
   | r_Finish := fun sR _ fuR w2 w h1 hP2 hHI1 hFe hEB hfu =>
-      wp_mono (ReactFinishQueueing.finish_of_ready (σ := σ) (EP := fun w => ReactRenderSync.EndBinds w d.env oG ec) (Post := (fun x h => (∃ C' alt bm x1 x2 x3 x4 x5 x6 x7, ReactPerformWork.RenderDone x d.env oG R C' alt bm x1 x2 x3 x4 x5 x6 x7) ∧ (∃ bm, ReactPerformWork.RenderDone x d.env oG R pH (.obj pX) bm .null .null (.bool false) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.bool false)) ∧ (∃ w3 w4, ReactRenderSync.EndBinds w3 d.env oG ec ∧ Frame (ReactFinishQueueing.fp d.env) w3 w4 ∧ ReactFinishQueueing.QueuesDone w4 d.env ∧ Frame {} w4 x) ∧ Facts.holds [Fact.bind d.env oG (JSStr.ofString "pendingEffectsLanes") (fun b => ∃ bd, b = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true)] x ∧ ∃ wL e e' Cn F, Frame ((((({} : Footprint).union (ReactRenderSync.fpPre d.env cRSI)).union (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH)).union (ReactRenderSync.fpOwn e')).union (Logic.Footprint.union (Logic.Footprint.union (ReactBeginRoot.fp d.env lVS lRI lCF lCS lCu lCx pX pFa) ⟨[(d.env, "workInProgress")], [(pX, .str "memoizedProps")], false⟩) (Logic.Footprint.union (Logic.Footprint.union (ReactBeginCounter.fpB d.env pFa lH0 pQo cRSI lX) ⟨[(d.env, "workInProgress")], [(pFa, .str "memoizedProps")], false⟩) (Logic.Footprint.union (ReactBeginButton.fpBB d.env lX) (Logic.Footprint.union ⟨[], [(lX, .str "memoizedProps")], false⟩ (ReactCompleteUnit.fpU d.env lVS lCu lCx lCS lCF lRI pX pFa lX)))))) s wL ∧ Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := d.env } oG pX pFa wR_e_fl wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc cRSI lOP (.obj C) wxE he hc lX wfl wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧ Frame ((ReactRenderSync.fpEnd e d.env cRSI).union (ReactFinishQueueing.fp d.env)) wL x)) (c := sR) f_code f_cls f_mode f_env hP2.1 hP2.2 hFe hEB
+      wp_mono (ReactFinishQueueing.finish_of_ready (σ := σ) (EP := fun w => ReactRenderSync.EndBinds w d.env oG ec) (Post := (fun x h => (∃ C' alt bm x1 x2 x3 x4 x5 x6 x7, ReactPerformWork.RenderDone x d.env oG R C' alt bm x1 x2 x3 x4 x5 x6 x7) ∧ (∃ bm, ReactPerformWork.RenderDone x d.env oG R pH (.obj pX) bm .null .null (.bool false) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.num (F64.fin false 0 (-1074))) (.bool false)) ∧ (∃ w3 w4, ReactRenderSync.EndBinds w3 d.env oG ec ∧ Frame (ReactFinishQueueing.fp d.env) w3 w4 ∧ ReactFinishQueueing.QueuesDone w4 d.env ∧ Frame {} w4 x) ∧ Facts.holds [Fact.bind d.env oG (JSStr.ofString "pendingEffectsLanes") (fun b => ∃ bd, b = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true)] x ∧ ∃ wL e e' Cn F, Frame ((((({} : Footprint).union (ReactRenderSync.fpPre d.env cRSI)).union (ReactPrepareFresh.fp d.env pX pA pQo pU pF pFa pH)).union (ReactRenderSync.fpOwn e')).union (Logic.Footprint.union (Logic.Footprint.union (ReactBeginRoot.fp d.env lVS lRI lCF lCS lCu lCx pX pFa) ⟨[(d.env, "workInProgress")], [(pX, .str "memoizedProps")], false⟩) (Logic.Footprint.union (Logic.Footprint.union (ReactBeginCounter.fpB d.env pFa lH0 pQo cRSI lX) ⟨[(d.env, "workInProgress")], [(pFa, .str "memoizedProps")], false⟩) (Logic.Footprint.union (ReactBeginButton.fpBB d.env lX) (Logic.Footprint.union ⟨[], [(lX, .str "memoizedProps")], false⟩ (ReactCompleteUnit.fpU d.env lVS lCu lCx lCS lCF lRI pX pFa lX)))))) s wL ∧ s.heap.size ≤ Cn ∧ s.heap.size ≤ F ∧ Cn < F ∧ Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := d.env } oG pX pFa wR_e_fl wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc cRSI lOP (.obj C) wxE he hc lX wfl wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧ Facts.holds [Fact.prop pX (.str (JSStr.ofString "flags")) (some (.data (.num (numberBinOp .bitAnd qfl (F64.fin false 5062151534280704 (-22)))) true qx2e qx2c)), Fact.prop pX (.str (JSStr.ofString "deletions")) (some (.data .null true qx4e qx4c)), Fact.prop pX (.str (JSStr.ofString "lanes")) (some (.data qvL true qx6e qx6c)), Fact.prop pX (.str (JSStr.ofString "sibling")) (some (.data qvS true qx12e qx12c))] wL ∧ Frame ((ReactRenderSync.fpEnd e d.env cRSI).union (ReactFinishQueueing.fp d.env)) wL x)) (c := sR) f_code f_cls f_mode f_env hP2.1 hP2.2 hFe hEB
         (by omega)) (fun _ _ _ ⟨a, b, c, d⟩ => ⟨a, b, c, by rw [d]; exact hHI1⟩)
 
 set_option maxHeartbeats 4000000 in

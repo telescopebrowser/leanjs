@@ -3,7 +3,7 @@ import JSProofs.ReactFlushMutation
 
 /-! flushMutationEffects with the click's mutation pass, composed in Lean: `commitMutationEffectsOnFiber(root, …)` by the root's commit, `cme_root_comp`. -/
 
-facts_form ReactFlushMutation.fme_spec
+facts_form ReactFlushMutation.fme_spec hiding bdF
 
 namespace ReactFlushMutation
 open ES Logic

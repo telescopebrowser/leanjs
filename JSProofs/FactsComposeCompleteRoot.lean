@@ -30,7 +30,7 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
       exact ⟨hF, by omega, rfl⟩
   | hCMf => ReactCommitRootFn.cmr_comp (EA := EA) (XA := XA) (dom := dom) (kP := kP) (R1 := R1) (R2 := R2)
       (gP := gP) (bFSR := bFSR) (bEn := bEn) (fEn := fEn) (RSI := RSI) (RDSI := RDSI) (oG := oG)
-      with u_d.env = d.env by
+      (R := A) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hP, hFc⟩
       rw [he] at hP hFc

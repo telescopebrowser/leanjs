@@ -71,7 +71,8 @@ theorem cpr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       WP eng answer (n + 1) h1 (callImpl eng (.obj fPE) .undefined #[]) w fun v w' h' =>
         Frame {} w w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1)
     (hCMf : ∀ w h1, Frame (FPE d.env FR) s w → HI h1 →
-      BindIs w d.env (JSStr.ofString "pendingFinishedWork") (.obj A) →
+      (∀ bm o, Scope.declLike? (w.envEntry d.env) = some (bm, o) → ∃ bd, bm[JSStr.ofString "pendingFinishedWork"]? = some bd ∧
+        bd.value = some (.obj A) ∧ bd.mutable = true) →
       BindIs w d.env (JSStr.ofString "pendingEffectsRoot") (.obj FR) →
       BindIs w d.env (JSStr.ofString "pendingEffectsLanes") lanes →
       BindIs w d.env (JSStr.ofString "pendingRecoverableErrors") re →
@@ -116,7 +117,7 @@ theorem cpr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   have hAC' : isStrictlyEqual (.obj A) (.obj C) = false := by simp [isStrictlyEqual, sameValue, hAC]
   js_until [] [hfw1, hE1, hEd1, hS1, hGd1, hob1 FR hFR, hob1 fCM hCMo, hlt1 FR hFR, hlt1 fCM hCMo, gPE, gPEv, gS, gSv, gSm, gE, gEv, hec, gWR, gWRv, gFW, gFWm, gFWv, gER, gERm, gERv, gEL, gELm, gELv, gPT, gPTm, gPTv, gRE, gREm, gREv, gCM, gCMv, hFRc, hAC, hAC', hCMk, dCF, Ne.symm dCF, e1, e1', e4, hG, hGe, hFR, hFRk, hFRp, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   refine ⟨by js_norm [CallableC, hlt1 fCM hCMo, hob1 fCM hCMo, hCMk, dCF, Ne.symm dCF], ?_⟩
-  refine wp_mono (hCMf _ _ ?fr2 hHI ?b1 ?b2 ?b3 ?b4 ?b5 (by simp; omega)) ?_
+  refine wp_mono (hCMf _ _ ?fr2 hHI (ReactCommitRootFn.bindIs_forall ?b1) ?b2 ?b3 ?b4 ?b5 (by simp; omega)) ?_
   case fr2 =>
     unfold FPE
     refine frame_setEnv_split (frame_setEnv_with_in ?_ hG (setEnv_envEntry_self _ _ _ (by first | exact hGd1 | (simp; omega))) (by simp only [declLike_isSome_withBindings]; rw [hGe]; rfl) (by simp) _)

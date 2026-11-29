@@ -201,6 +201,10 @@ inductive Role where
   | closed (m : Nat) (t : Expr)
   /-- `E < s.envs.size` of a whole record (`whole[r]`) -/
   | wholeLt (r : Nat)
+  /-- a hidden binding (`hidden[h]`): the binder, its lookup (record `r`, fact `m`), its `k`-th property -/
+  | hidden (h : Nat)
+  | hlookup (h r m : Nat)
+  | hprop (h k : Nat)
   deriving Inhabited
 
 /-- A record whose bindings map is eliminated. -/
@@ -221,7 +225,7 @@ def eqPred (v : Expr) : MetaM Expr := do
   withLocalDeclD `b (← mkAppM ``Option #[mkConst ``ES.Binding]) fun b => do mkLambdaFVars #[b] (← mkEq b v)
 
 /-- Declares `T.facts`. -/
-def factsForm (n : Name) : TermElabM Unit := do
+def factsForm (n : Name) (hide : Array Name := #[]) : TermElabM Unit := do
   let ci ← getConstInfo n
   forallTelescope ci.type fun xs concl => do
     let some s ← xs.findM? (fun x => return (← x.fvarId!.getUserName) == `s) | throwError "{n}: no binder `s`"
@@ -246,12 +250,56 @@ def factsForm (n : Name) : TermElabM Unit := do
         if !recs.any (·.decl == i) && !E.containsFVar sid && !bG.containsFVar sid && !oG.containsFVar sid &&
             !recs.any (·.e == E) && !whole.any (·.e == E) then
           whole := whole.push ⟨E, bG, oG, i⟩
+    -- the bindings `hide` names, stated only by a lookup `bG[x]? = some b` and properties `b.value = v`,
+    -- `b.mutable = m`: one fact `bind E oG x (fun r => ∃ bd, r = some bd ∧ …)`, the binding unnamed (as a caller's
+    -- contract states a binding it writes: a binding made mid-run is no premise's value)
+    let bindTy := mkConst ``ES.Binding
+    for nm in hide do
+      unless ← xs.anyM (fun x => return (← x.fvarId!.getUserName) == nm) do throwError "{n}: no binder {nm} to hide"
+    let mut hidden : Array (Nat × Nat × Array Nat) := #[]
+    for j in [:xs.size] do
+      unless hide.contains (← xs[j]!.fvarId!.getUserName) do continue
+      let b := xs[j]!
+      unless tys[j]! == bindTy do throwError "{n}: hidden {b} is not a binding"
+      if concl.containsFVar b.fvarId! then throwError "{n}: hidden {b} is in the conclusion"
+      let users := (List.range xs.size).filter fun i => i != j && tys[i]!.containsFVar b.fvarId!
+      let looks := users.filter fun i => match lookupOf? tys[i]! with
+        | some (m, _, v) => recs.any (·.bG == m) && v.isAppOfArity ``Option.some 2 && v.appArg! == b
+        | none => false
+      let props := users.filter fun i => !looks.contains i
+      let propOk := props.all fun i => match tys[i]!.eq? with
+        | some (_, l, r) => (l.isAppOfArity ``ES.Binding.value 1 || l.isAppOfArity ``ES.Binding.mutable 1) &&
+            l.appArg! == b && !r.containsFVar b.fvarId! && !r.containsFVar sid
+        | none => false
+      unless looks.length == 1 && propOk && !props.isEmpty do
+        throwError "{n}: hidden {b}: one lookup and `.value`/`.mutable` premises only"
+      hidden := hidden.push (j, looks[0]!, props.toArray)
+    let hiddenConj (h : Nat) (bd : Expr) : Expr :=
+      let (j, _, props) := hidden[h]!
+      let ps := props.map fun i => tys[i]!.replaceFVar xs[j]! bd
+      ps.pop.foldr (fun p acc => mkAnd p acc) ps.back!
     -- facts (the records first, then the others in binder order), each built once the atoms are complete
     let mut mk : Array (Expr → MetaM Expr) :=
       recs.map fun rc _ => pure (mkApp2 (mkConst ``Fact.record) rc.e rc.oG)
     let mut roles : Array Role := #[]
     for i in [:xs.size] do
       let t := tys[i]!
+      if let some h := hidden.findIdx? (·.1 == i) then roles := roles.push (.hidden h); continue
+      if let some h := hidden.findIdx? (·.2.2.contains i) then
+        roles := roles.push (.hprop h (hidden[h]!.2.2.idxOf i)); continue
+      if let some h := hidden.findIdx? (·.2.1 == i) then
+        let some (mp, x, _) := lookupOf? t | throwError "hidden lookup"
+        let some r := recs.findIdx? (·.bG == mp) | throwError "hidden lookup"
+        let oG := recs[r]!.oG
+        let E := recs[r]!.e
+        roles := roles.push (.hlookup h r mk.size)
+        mk := mk.push fun _ => do
+          let P ← withLocalDeclD `r (← mkAppM ``Option #[bindTy]) fun rv => do
+            let ex ← withLocalDeclD `bd bindTy fun bd => do
+              mkLambdaFVars #[bd] (mkAnd (← mkEq rv (← mkAppM ``Option.some #[bd])) (hiddenConj h bd))
+            mkLambdaFVars #[rv] (← mkAppM ``Exists #[ex])
+          return mkApp4 (mkConst ``Fact.bind) E oG x P
+        continue
       if let some r := recs.findIdx? (·.bG == xs[i]!) then roles := roles.push (.map r); continue
       if let some r := recs.findIdx? (·.decl == i) then roles := roles.push (.decl r); continue
       if let some r := whole.findIdx? (·.decl == i) then
@@ -313,21 +361,40 @@ def factsForm (n : Name) : TermElabM Unit := do
       let hm ← mkDecideProof (← mkAppM ``LT.lt #[mkNatLit m, mkNatLit fs.size])
       return mkAppN (mkConst ``Facts.get) #[L, s, hf, mkNatLit m, hm]
     -- the records' maps, obtained from their facts, then `T`
-    let rec go (r : Nat) (bss hds : Array Expr) : MetaM Expr := do
-      if h : r < recs.size then
-        let rc := recs[r]
-        let ex ← mkAppM ``And.right #[← get r]
+    let rec goH (h : Nat) (bss hds bds hbs : Array Expr) : MetaM Expr := do
+      if hh : h < hidden.size then
+        let (j, li, _) := hidden[h]!
+        let some r := (List.range xs.size).findSome? fun k => if k == li then
+            (match roles[k]! with | .hlookup _ r m => some (r, m) | _ => none) else none
+          | throwError "hidden"
+        let (r, m) := r
+        let rc := recs[r]!
+        let some (_, x, _) := lookupOf? tys[li]! | throwError "hidden"
         let mapTy ← inferType rc.bG
-        let motive ← withLocalDeclD `bs mapTy fun bs => do
-          mkLambdaFVars #[bs] (← declLikeEq s rc.e bs rc.oG)
-        withLocalDeclD `bs mapTy fun bs => do
-          withLocalDeclD `hd (← declLikeEq s rc.e bs rc.oG) fun hd => do
-            let body ← go (r + 1) (bss.push bs) (hds.push hd)
-            return mkAppN (mkConst ``Exists.elim [Level.one]) #[mapTy, motive, concl, ex, ← mkLambdaFVars #[bs, hd] body]
+        let P ← withLocalDeclD `r (← mkAppM ``Option #[bindTy]) fun rv => do
+          let ex ← withLocalDeclD `bd bindTy fun bd => do
+            mkLambdaFVars #[bd] (mkAnd (← mkEq rv (← mkAppM ``Option.some #[bd])) (hiddenConj h bd))
+          mkLambdaFVars #[rv] (← mkAppM ``Exists #[ex])
+        let _ := mapTy
+        let hb := mkAppN (mkConst ``Fact.bind_get) #[rc.e, rc.oG, x, P, s, bss[r]!, hds[r]!, ← get m]
+        let pBody (bd : Expr) : Expr :=
+          mkAnd ((tys[li]!.replaceFVar rc.bG bss[r]!).replaceFVar xs[j]! bd) (hiddenConj h bd)
+        let pLam ← withLocalDeclD `bd bindTy fun bd => mkLambdaFVars #[bd] (pBody bd)
+        withLocalDeclD `bd bindTy fun bd => do
+          withLocalDeclD `hbd (pBody bd) fun hbd => do
+            let body ← goH (h + 1) bss hds (bds.push bd) (hbs.push hbd)
+            return mkAppN (mkConst ``Exists.elim [Level.one]) #[bindTy, pLam, concl, hb, ← mkLambdaFVars #[bd, hbd] body]
       else
         let mut args : Array Expr := #[]
         for i in [:xs.size] do
           match roles[i]! with
+          | .hidden h => args := args.push bds[h]!
+          | .hlookup h _ _ => args := args.push (mkProj ``And 0 hbs[h]!)
+          | .hprop h k =>
+            let np := hidden[h]!.2.2.size
+            let mut c := mkProj ``And 1 hbs[h]!
+            for _ in [:k] do c := mkProj ``And 1 c
+            args := args.push (if k + 1 == np then c else mkProj ``And 0 c)
           | .kept => args := args.push xs[i]!
           | .map r => args := args.push bss[r]!
           | .decl r => args := args.push hds[r]!
@@ -353,6 +420,18 @@ def factsForm (n : Name) : TermElabM Unit := do
               mkLambdaFVars bs (mkAppN hc (#[w, bs[j]!] ++ others.toArray))
             args := args.push prf
         return mkAppN (mkConst n (ci.levelParams.map mkLevelParam)) args
+    let rec go (r : Nat) (bss hds : Array Expr) : MetaM Expr := do
+      if h : r < recs.size then
+        let rc := recs[r]
+        let ex ← mkAppM ``And.right #[← get r]
+        let mapTy ← inferType rc.bG
+        let motive ← withLocalDeclD `bs mapTy fun bs => do
+          mkLambdaFVars #[bs] (← declLikeEq s rc.e bs rc.oG)
+        withLocalDeclD `bs mapTy fun bs => do
+          withLocalDeclD `hd (← declLikeEq s rc.e bs rc.oG) fun hd => do
+            let body ← go (r + 1) (bss.push bs) (hds.push hd)
+            return mkAppN (mkConst ``Exists.elim [Level.one]) #[mapTy, motive, concl, ex, ← mkLambdaFVars #[bs, hd] body]
+      else goH 0 bss hds #[] #[]
     let val ← go 0 #[] #[]
     let bs := kept.toArray ++ #[hf]
     let ty ← instantiateMVars (← mkForallFVars bs concl)
@@ -1020,6 +1099,10 @@ initialize topUnknowns : IO.Ref (Option (Std.HashSet MVarId)) ← IO.mkRef none
 /-- While unknowns may still be identified (the walk, the fixed point): no record assumed distinct from one an
 unknown made on the way gives (it may yet be found to be the same). -/
 initialize topNeStrict : IO.Ref Bool ← IO.mkRef false
+/-- The start state, and start objects assumed to exist there (`a < s.heap.size`, premises) to tell them from objects
+made later (`neOfFresh`). -/
+initialize topStart : IO.Ref (Option Expr) ← IO.mkRef none
+initialize topLts : IO.Ref (Array (Expr × Expr)) ← IO.mkRef #[]
 
 /-- `x ≠ y` as a premise of the top theorem (see `topNeAllow`): the goal standing for it, shared by both orders. -/
 def topNe? (x y : Expr) (envs : Bool := false) : MetaM (Option Expr) := do
@@ -1137,6 +1220,66 @@ def neOfFresh (a b : Expr) : MetaM (Option Expr) := do
     let some lt ← ltOfFrameSize a t | continue
     let p ← mkAppM ``Nat.ne_of_lt #[← mkAppM ``Nat.lt_of_lt_of_le #[lt, d.toExpr]]
     return some (← mkExpectedTypeHint p (← mkAppM ``Ne #[a, b]))
+  -- `a` a start object (a top unknown or variable) and `b` made after a state the start reaches by frames
+  -- (`z.heap.size ≤ b`): `a` exists at the start, a premise (`topLts`)
+  let some s0 ← topStart.get | return none
+  let some top ← topNeAllow.get | return none
+  let dbg ← carryDebug.get
+  let a' ← instantiateMVars a
+  let isTop ← if a'.isFVar then pure (top.contains a'.fvarId!) else if a'.isMVar then do
+      match ← topUnknowns.get with
+      | some us => pure (us.contains a'.mvarId! || (← us.toArray.anyM fun u => do return (← instantiateMVars (mkMVar u)) == a'))
+      | none => pure false
+    else pure false
+  unless isTop do
+    if dbg then
+      let h ← progressHandle
+      h.putStrLn s!"NEFRESH-TOP {← ppExpr a'} vs {← ppExpr b'}: not a start object"; h.flush
+    return none
+  let sz ← mkAppM ``Array.size #[mkApp (mkConst ``ES.State.heap) s0]
+  -- the frames in the context (sizes grow along them)
+  let mut frames : Array (Expr × Expr × Expr) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    unless d.type.isAppOfArity ``Logic.Frame 3 || d.type.getAppFn.isMVar do continue
+    let ty ← whnfR (← instantiateMVars d.type)
+    if ty.isAppOfArity ``Logic.Frame 3 then frames := frames.push (d.toExpr, ty.appFn!.appArg!, ty.appArg!)
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    unless d.type.isAppOfArity ``LE.le 4 do continue
+    let ty ← instantiateMVars d.type
+    unless ty.appArg! == b' do continue
+    let szz := ty.appFn!.appArg!
+    unless szz.isAppOfArity ``Array.size 2 && szz.appArg!.isAppOfArity ``ES.State.heap 1 do continue
+    let z := szz.appArg!.appArg!
+    -- `s0.heap.size ≤ z.heap.size` along frames (breadth first)
+    let mut seen : Array Expr := #[s0]
+    let mut les : Array Expr := #[← mkAppM ``Nat.le_refl #[sz]]
+    let mut i := 0
+    let mut found : Option Expr := if s0 == z then some les[0]! else none
+    while i < seen.size && found.isNone do
+      let st := seen[i]!
+      for (p, u, v) in frames do
+        if u == st && !seen.contains v then
+          let lev ← mkAppM ``Nat.le_trans #[les[i]!, ← mkAppM ``Logic.Frame.heap_le #[p]]
+          seen := seen.push v; les := les.push lev
+          if v == z then found := some lev
+      i := i + 1
+    if dbg then
+      let h ← progressHandle
+      h.putStrLn s!"NEFRESH-TOP {← ppExpr a'} vs {← ppExpr b'}: {← ppExpr z} reached from the start: {found.isSome}"; h.flush
+    let some le0 := found | continue
+    let lt ← match (← topLts.get).find? (·.1 == a') with
+      | some (_, g) => pure g
+      | none => do
+        let g ← mkFreshExprMVar (← mkAppM ``LT.lt #[a', sz]) .natural `topLt
+        topLts.modify (·.push (a', g))
+        pure g
+    let p ← mkAppM ``Nat.ne_of_lt #[← mkAppM ``Nat.lt_of_lt_of_le #[lt, ← mkAppM ``Nat.le_trans #[le0, d.toExpr]]]
+    return some (← mkExpectedTypeHint p (← mkAppM ``Ne #[a, b]))
+  if dbg then
+    let h ← progressHandle
+    h.putStrLn s!"NEFRESH-TOP {← ppExpr a'} vs {← ppExpr b'}: no size bound reached"; h.flush
   return none
 
 /-- A proof of `x ≠ y` by assumption or `omega`, if one closes it without assigning an unknown of `x` or `y`
@@ -1508,6 +1651,11 @@ elab "facts_get " h:term:max : tactic => Tactic.withMainContext do
 elab "facts_form " id:ident : command => do
   let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
   liftTermElabM (factsForm n)
+
+/-- `facts_form T hiding b₁ …`: the bindings `bᵢ`, named only to state their value and writability, stated unnamed. -/
+elab "facts_form " id:ident " hiding" hs:ident+ : command => do
+  let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
+  liftTermElabM (factsForm n (hs.map (·.getId)))
 
 /-! ## A spec's postcondition as facts
 

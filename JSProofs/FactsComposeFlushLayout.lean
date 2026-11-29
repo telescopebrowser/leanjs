@@ -4,7 +4,7 @@ import JSProofs.ReactLayoutFull
 
 /-! flushLayoutEffects with the click's layout pass, composed in Lean: `commitLayoutEffectOnFiber(root, …)` by `ReactLayoutFull.lay_root`. -/
 
-facts_form ReactFlushLayout.fle_spec
+facts_form ReactFlushLayout.fle_spec hiding bdF
 facts_form ReactLayoutFull.lay_root
 
 namespace ReactFlushLayout

@@ -36,6 +36,29 @@ structure RenderDone (w : State) (g : EnvId) (oG : Option EnvId) (R C : ObjId) (
   cur : C < w.heap.size ∧ (w.objEntry C).kind.isPlain = true ∧
     ∃ a b c, (w.objEntry C).props.get? (.str "alternate") = some (.data alt a b c)
 
+/-- What the render left is read off the state: two `RenderDone`s of one state agree (the root's current fiber, its
+alternate, the record's bindings and values). -/
+theorem RenderDone.unique {w : State} {g : EnvId} {oG : Option EnvId} {R C C' : ObjId} {alt alt' : Value}
+    {bm bm' : HashMap JSStr Binding} {x1 x2 x3 x4 x5 x6 x7 y1 y2 y3 y4 y5 y6 y7 : Value}
+    (h : RenderDone w g oG R C alt bm x1 x2 x3 x4 x5 x6 x7) (h' : RenderDone w g oG R C' alt' bm' y1 y2 y3 y4 y5 y6 y7) :
+    C = C' ∧ alt = alt' ∧ bm = bm' ∧ x1 = y1 ∧ x2 = y2 ∧ x3 = y3 ∧ x4 = y4 ∧ x5 = y5 ∧ x6 = y6 ∧ x7 = y7 := by
+  obtain ⟨hr, ⟨b1, hb1, hv1⟩, ⟨b2, hb2, hv2⟩, ⟨b3, hb3, hv3⟩, ⟨b4, hb4, hv4⟩, ⟨b5, hb5, hv5⟩, ⟨b6, hb6, hv6⟩,
+    ⟨b7, hb7, hv7⟩, ⟨-, -, a1, a2, a3, hc⟩, ⟨-, -, c1, c2, c3, ha⟩⟩ := h
+  obtain ⟨hr', ⟨b1', hb1', hv1'⟩, ⟨b2', hb2', hv2'⟩, ⟨b3', hb3', hv3'⟩, ⟨b4', hb4', hv4'⟩, ⟨b5', hb5', hv5'⟩,
+    ⟨b6', hb6', hv6'⟩, ⟨b7', hb7', hv7'⟩, ⟨-, -, a1', a2', a3', hc'⟩, ⟨-, -, c1', c2', c3', ha'⟩⟩ := h'
+  have hbm : bm = bm' := by rw [hr] at hr'; simp only [Option.some.injEq, Prod.mk.injEq] at hr'; exact hr'.1
+  subst hbm
+  have hC : C = C' := by
+    rw [hc] at hc'; simp only [Option.some.injEq, Property.data.injEq, Value.obj.injEq] at hc'; exact hc'.1
+  subst hC
+  have hA : alt = alt' := by rw [ha] at ha'; simp only [Option.some.injEq, Property.data.injEq] at ha'; exact ha'.1
+  have v (b b' : Binding) (x y : Value) (k : JSStr) (hb : bm[k]? = some b) (hb' : bm[k]? = some b')
+      (hv : b.value = some x) (hv' : b'.value = some y) : x = y := by
+    rw [hb] at hb'; cases hb'; rw [hv] at hv'; cases hv'; rfl
+  exact ⟨rfl, hA, rfl, v _ _ _ _ _ hb1 hb1' hv1 hv1', v _ _ _ _ _ hb2 hb2' hv2 hv2', v _ _ _ _ _ hb3 hb3' hv3 hv3',
+    v _ _ _ _ _ hb4 hb4' hv4 hv4', v _ _ _ _ _ hb5 hb5' hv5 hv5', v _ _ _ _ _ hb6 hb6' hv6 hv6',
+    v _ _ _ _ _ hb7 hb7' hv7 hv7'⟩
+
 /-- The function's own locals (record `e`). -/
 def fpOwn (e : EnvId) : Footprint :=
   ⟨[(e, "root$jscomp$0"), (e, "lanes"), (e, "forceSync"), (e, "shouldTimeSlice"), (e, "exitStatus"),
@@ -52,7 +75,7 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     {bdX bdP bdRS : Binding} {R fP fRS : ObjId} {dP dRS : FuncData} {ec : F64}
     {lw le lc sw se sc pw pe pc : Bool} {Q : State → σ → Prop}
     {bdCR bdE : Binding} {fCR fE : ObjId} {dCR dE : FuncData} {fpR fpC fpE : Footprint} {kR kC kE : Nat}
-    {PR PC : State → σ → Prop}
+    {PR PC : State → σ → Prop} {C0 : ObjId} {alt0 x01 x02 x03 x04 x05 x06 x07 : Value}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : kR + kC + kE + 300 ≤ s.fuel)
     (hcode : d.code = PWRGen.performWorkOnRoot_func) (hcls : d.isClassCtor = false) (hmode : d.thisMode = .strict)
     (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
@@ -84,11 +107,14 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     (hfpRC : (d.env, JSStr.ofString "completeRootWhenReady") ∉ fpR.binds)
     (hfpRS : (d.env, JSStr.ofString "ensureRootIsScheduled") ∉ fpR.binds)
     (hfpRO : fpR.props.all (fun q => q.1 != fCR && q.1 != fE) = true)
+    -- (what the render leaves, `RenderDone`'s values, is the render's post's: `C0`, `alt0`, …; so the commit's call is
+    -- over them, not over any values — a callee's arguments then unify with the caller's)
+    (hPRD : ∀ w h1, PR w h1 → ∃ bm, RenderDone w d.env oG R C0 alt0 bm x01 x02 x03 x04 x05 x06 x07)
     -- (`completeRootWhenReady(root, finishedWork, …, lanes, …, 5, null, -0, 0)`: the commit)
-    (hComplete : ∀ w2 w h1 C alt bm x1 x2 x3 x4 x5 x6 x7, RenderDone w2 d.env oG R C alt bm x1 x2 x3 x4 x5 x6 x7 →
+    (hComplete : ∀ w2 w h1 bm, RenderDone w2 d.env oG R C0 alt0 bm x01 x02 x03 x04 x05 x06 x07 →
       PR w2 h1 → HI h1 → Frame (fpOwn s.envs.size) w2 w → s.fuel ≤ w.fuel + kR + 80 →
-      WP eng answer n h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt, x1, x2, x3,
-          .num (F64.fin false 4503599627370496 (-51)), x4, x5, x6, x7, .num (F64.fin false 5629499534213120 (-50)),
+      WP eng answer n h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt0, x01, x02, x03,
+          .num (F64.fin false 4503599627370496 (-51)), x04, x05, x06, x07, .num (F64.fin false 5629499534213120 (-50)),
           .null, .num (F64.fin false 0 (-1074)).neg, .num (F64.fin false 0 (-1074))]) w fun _ w' h' =>
         Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h')
     (hfpCE : fpC.binds.all (fun q => q.1 != s.envs.size) = true)
@@ -138,6 +164,8 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   case post2 =>
   intro r w2 h2 ⟨hr, hF2, hfu2, ⟨C, alt, bm, x1, x2, x3, x4, x5, x6, x7, hRD⟩, hPR, hHI2⟩
   subst hr
+  obtain ⟨bm0, hRD0⟩ := hPRD _ _ hPR
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := RenderDone.unique hRD hRD0
   have hRD' := hRD
   obtain ⟨hW, ⟨bd1, hb1, hv1⟩, ⟨bd2, hb2, hv2⟩, ⟨bd3, hb3, hv3⟩, ⟨bd4, hb4, hv4⟩, ⟨bd5, hb5, hv5⟩, ⟨bd6, hb6, hv6⟩,
     ⟨bd7, hb7, hv7⟩, ⟨hR2, hRk2, a1, a2, a3, hRc2⟩, ⟨hC2, hCk2, c1, c2, c3, hCa2⟩⟩ := hRD
@@ -165,7 +193,7 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     hCR2, hCRk2, FDI.fdiCtx, Sem.inner]
   -- (`completeRootWhenReady(…)`: the commit)
   refine ⟨by js_norm [CallableC, *], ?_⟩
-  refine wp_mono ((ReactDSSI.Hold.get hComplete) w2 _ h2 C alt bm x1 x2 x3 x4 x5 x6 x7 hRD' hPR hHI2 ?fr3 ?fu3) ?post3
+  refine wp_mono ((ReactDSSI.Hold.get hComplete) w2 _ h2 _ hRD' hPR hHI2 ?fr3 ?fu3) ?post3
   case fr3 => simp only [fpOwn]; frame_go' [*, hne, Ne.symm hne]
   case fu3 => simp only [js_simp] at hfu1 hfu2 ⊢; omega
   case post3 =>

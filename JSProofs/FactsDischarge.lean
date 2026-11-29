@@ -268,6 +268,13 @@ theorem bind_get_any {e : ES.EnvId} {oG o : Option ES.EnvId} {x : ES.JSStr} {P :
   cases hd'
   exact hp
 
+/-- An object's kind from a fact stating it whole (`objP o (fun ob => ob.kind = K)`): any property of `K`. -/
+theorem kindP_of_objP_kind {o : ES.ObjId} {K : ES.Kind} {P : ES.Kind → Prop} {s : ES.State}
+    (h : (Logic.Fact.objP o (fun ob => ob.kind = K)).holds s) (hp : P K) : (Logic.Fact.kindP o P).holds s := by
+  obtain ⟨h1, h2⟩ : o < s.heap.size ∧ (s.objEntry o).kind = K := h
+  show o < s.heap.size ∧ P (s.objEntry o).kind
+  exact ⟨h1, h2 ▸ hp⟩
+
 theorem bne_of_lt_size {a b : Nat} (h : a < b) : (a != b) = true := by
   simp [Nat.ne_of_lt h]
 
@@ -595,6 +602,27 @@ def openExists (g : MVarId) : MetaM (Option MVarId) := g.withContext do
   let g' ← mkFreshExprSyntheticOpaqueMVar body
   g.assign (mkApp4 (mkConst ``Exists.intro [← getLevel α]) α P wit g')
   return some g'.mvarId!
+
+/-- A goal that is a contract's structure of statements (`ReactPerformWork.RenderDone`, as `splitHyp` takes apart)
+closed by a hypothesis of that structure: `splitHyp` keeps the whole hypothesis beside its fields, and the walk proves
+fields, not the structure (reducible unification: unknowns of the goal may take the hypothesis's terms). -/
+def structByHyp (g : MVarId) : MetaM Bool := g.withContext do
+  if ← g.isAssigned then return true
+  let t ← instantiateMVars (← g.getType)
+  let some c := t.getAppFn.constName? | return false
+  let ns := c.getRoot
+  unless isStructure (← getEnv) c && !(ns == `Logic || ns == `ES || ns == `Lean || ns == `Std || c == ``And) do
+    return false
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    unless ty.getAppFn.constName? == some c do continue
+    let saved ← saveState
+    if ← withReducible (isDefEq ty t) then
+      g.assign d.toExpr
+      return true
+    saved.restore
+  return false
 
 /-- What a collection found. -/
 structure Collected where
@@ -2572,6 +2600,9 @@ def bindFromDecl (g : MVarId) : MetaM Bool := g.withContext do
     saved.restore
   return false
 
+/-- Whether `protoStart` takes objects still unknown that are not the top's (the second fixed point). -/
+initialize protoStartLate : IO.Ref Bool ← IO.mkRef false
+
 /-- A prototype `(w.objEntry o).proto = p` of objects of the start (no locals): from a start fact `Fact.proto o p`,
 carried by `proto_frame` (frames keep existing objects' prototypes). -/
 def protoStart (g : MVarId) : MetaM Bool := g.withContext do
@@ -2584,6 +2615,13 @@ def protoStart (g : MVarId) : MetaM Bool := g.withContext do
   let o := lhs.appArg!.appArg!
   let top ← topLocals.get
   if o.hasAnyFVar (fun y => !top.contains y) || p.hasAnyFVar (fun y => !top.contains y) then return false
+  -- nor, in the first rounds, an object still unknown that is not the top's (made on the way: it may turn out a local,
+  -- not there at the start; the rounds after fuel constants are fixed take it)
+  let oI ← instantiateMVars o
+  if oI.isMVar && !(← protoStartLate.get) then
+    let some us ← topUnknowns.get | return false
+    unless us.contains oI.mvarId! || (← us.toArray.anyM fun u => do return (← instantiateMVars (mkMVar u)) == oI) do
+      return false
   -- at the start itself it stays a premise (a start fact would only be split back into it)
   if w == s0 then return false
   let pf ← framePath s0 w
@@ -2928,6 +2966,76 @@ def someGetOne (g : MVarId) : MetaM Bool := g.withContext do
         saved.restore
   return false
 
+/-- A fact goal `kindP o P`, `proto o p` or `prop o k r` on an object opened inside the obligation (a value made on the
+way, whose facts a callee's post states whole, as `objP o Q`): the part `Q` states (`ob.kind = K`, `ob.proto = v`,
+`ob.props.get? k = v`), at `w` or at an earlier state with a frame to `w`, restated there in the goal's form and
+carried (`kindP` and `proto` read `.obj o`, which no frame changes). Such a goal cannot become a start fact: the
+object is not there at the start. -/
+def objPPartOne (g : MVarId) : TermElabM Bool := g.withContext do
+  if ← g.isAssigned then return true
+  let t ← instantiateMVars (← g.getType)
+  unless t.isAppOfArity ``Logic.Fact.holds 2 do return false
+  let f ← whnfR t.appFn!.appArg!
+  let w := t.appArg!
+  let c := f.getAppFn.constName?.getD .anonymous
+  unless c == ``Logic.Fact.kindP || c == ``Logic.Fact.proto || c == ``Logic.Fact.prop do return false
+  let args := f.getAppArgs
+  let o ← instantiateMVars args[0]!
+  let top ← topLocals.get
+  unless o.hasAnyFVar (fun x => !top.contains x) do return false
+  let ob := mkBVar 0
+  for (h, a, L, elems, keys) in ← factListsKeyed do
+    let pf? ← if a == w then pure none else framePath a w
+    if a != w && pf?.isNone then continue
+    for i in [:elems.size] do
+      unless keys[i]!.1 == ``Logic.Fact.objP do continue
+      let e ← whnfR (← instantiateMVars elems[i]!)
+      unless e.isAppOfArity ``Logic.Fact.objP 2 && e.appFn!.appArg! == o do continue
+      let .lam _ _ body _ := e.appArg! | continue
+      let some (_, lhs, rhs) := body.eq? | continue
+      if rhs.hasLooseBVars then continue
+      -- the goal's kind of fact at `a`, and for a kind the property of `K` left
+      let part? : Option (Expr × Option Expr) :=
+        if c == ``Logic.Fact.kindP && lhs == mkApp (mkConst ``ES.Obj.kind) ob then
+          some (f, some (mkApp args[1]! rhs).headBeta)
+        else if c == ``Logic.Fact.proto && lhs == mkApp (mkConst ``ES.Obj.proto) ob then
+          some (mkApp2 (mkConst ``Logic.Fact.proto) o rhs, none)
+        else if c == ``Logic.Fact.prop && lhs.isAppOfArity ``ES.PropMap.get? 2
+            && lhs.appFn!.appArg! == mkApp (mkConst ``ES.Obj.props) ob then
+          some (mkApp3 (mkConst ``Logic.Fact.prop) o lhs.appArg! rhs, none)
+        else none
+      let some (fa, pk?) := part? | continue
+      let saved ← saveState
+      try
+        unless ← withReducible (defEqC fa f) do saved.restore; continue
+        let gi ← factAt L a h i
+        let gi ← mkExpectedTypeHint gi (mkApp2 (mkConst ``Logic.Fact.holds) e a)
+        let mut gP? : Option MVarId := none
+        let pa ← match pk? with
+          | some pk => do
+            let gP ← mkFreshExprSyntheticOpaqueMVar pk
+            -- (`Kind.ordinary.isPlain = true`, `True`: closed here)
+            if pk.isConstOf ``True then gP.mvarId!.assign (mkConst ``True.intro)
+            else if let some (_, l, r) := pk.eq? then
+              if ← isDefEq l r then gP.mvarId!.assign (← mkEqRefl l)
+            unless ← gP.mvarId!.isAssigned do gP? := some gP.mvarId!
+            pure (mkAppN (mkConst ``kindP_of_objP_kind) #[o, rhs, args[1]!, a, gi, gP])
+          | none => mkExpectedTypeHint gi (mkApp2 (mkConst ``Logic.Fact.holds) fa a)
+        let prf ← match pf? with
+          | none => pure pa
+          | some pf => do
+            let one ← appFacts ``Logic.Facts.holds_cons #[fa, mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``Logic.Fact),
+              a, pa, ← appFacts ``Logic.Facts.holds_nil #[a]]
+            let (L2, prf, nkept, _) ← carry one pf
+            if nkept != 1 then throwError "objPPart: not kept"
+            let hm1 ← idxLt 0 L2
+            appFacts ``Logic.Facts.get #[L2, w, prf, mkNatLit 0, hm1]
+        g.assign (← mkExpectedTypeHint prf t)
+        if let some gP := gP? then pendingPures.modify (·.push gP)
+        return true
+      catch _ => saved.restore
+  return false
+
 /-- Pure goals and fact goals retried in turn (the pure ones assign what the facts' objects are) until nothing
 changes: the rounds taken. -/
 def fixedPoint (st : IO.Ref Collected) (rounds : Nat := 64) : TermElabM Nat := do
@@ -2975,6 +3083,7 @@ def fixedPoint (st : IO.Ref Collected) (rounds : Nat := 64) : TermElabM Nat := d
       if (if far then triedFar.get? g else tried.get? g) == some ty then fs' := fs'.push g; continue
       if far then triedFar := triedFar.insert g ty else tried := tried.insert g ty
       let mo ← timed (if far then "match far" else "match") (matchOne g far)
+      let mo ← if mo then pure true else timed "objPPart" (objPPartOne g)
       let mo ← if mo then pure true else timed "protoSplit" (protoSplit g)
       let mo ← if mo then pure true else timed "bindDecl" (bindFromDecl g)
       let mo ← if mo then pure true else timed "recordDecl" (recordFromDecl g)
@@ -3383,6 +3492,9 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
         topUnknowns.set (some (args.foldl (init := {}) fun acc a => if a.isMVar then acc.insert a.mvarId! else acc))
         carryTimes.set {}
         startState.set (some s0)
+        protoStartLate.set false
+        topStart.set (some s0)
+        topLts.set #[]
         holdsCache.set {}
         factsOfCache.set {}
         frameCache.set {}
@@ -3395,6 +3507,8 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
         let _ ← fixedPoint st
         mark "fixed point"
         mark s!"  times: {← stepReport}"
+        protoStartLate.set true
+        triedNear.set {}; triedFarRef.set {}
         let nk ← fixFuelConstants
         -- constants fixed change hypotheses, not only goals: every goal is tried near again
         if nk > 0 then triedNear.set {}
@@ -3442,7 +3556,7 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
                     if let some (_, l, _) := ty.eq? then
                       if l.isAppOfArity ``Scope.declLike? 1 then
                         hh.putStrLn s!"  DECL {d.userName} : {((toString (← ppExpr ty)).replace "\n" " ").take 4000}"
-                if k == "didReceiveUpdate" || k == "workInProgress" then
+                if k == "didReceiveUpdate" || k == "workInProgress" || c == ``Logic.Fact.objP then
                   hh.putStrLn s!"  FULL {((toString (← ppExpr f)).replace "\n" " ").take 1500}"
                   for (h, a) in ← factLists do
                     let ty ← instantiateMVars (← inferType h)
@@ -3461,9 +3575,11 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
                           let one1 ← appFacts ``Logic.Facts.holds_cons #[e, mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``Logic.Fact), a,
                             ← mkFreshExprMVar (mkApp2 (mkConst ``Logic.Fact.holds) e a), ← appFacts ``Logic.Facts.holds_nil #[a]]
                           try
+                            carryDebug.set true
                             let (_, _, nk, _) ← carry one1 pf
+                            carryDebug.set false
                             hh.putStrLn s!"  CARRY kept {nk}"
-                          catch ex => hh.putStrLn s!"  CARRY error {((toString (← ex.toMessageData.format)).replace "\n" " ").take 800}"
+                          catch ex => carryDebug.set false; hh.putStrLn s!"  CARRY error {((toString (← ex.toMessageData.format)).replace "\n" " ").take 800}"
                 if true then
                   for x in fvs do
                     if (← seenLocals.get).contains x then continue
@@ -3495,6 +3611,11 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
             continue
           factGoals := factGoals.push (fg, facts.size)
           facts := facts.push f
+        -- (a contract's structure, its fields known: by the hypothesis that holds it whole)
+        for pg in ← pendingPures.get do
+          let _ ← (try structByHyp pg catch _ => pure false)
+        let pendingLeft ← (← pendingPures.get).filterM fun pg => do return !(← pg.isAssigned)
+        pendingPures.set pendingLeft
         -- the pure goals left: premises (those on a local are stuck)
         let mut pures : Array (MVarId × Expr) := #[]
         let mut stuck : Array Format := #[]
@@ -3686,7 +3807,24 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
               let r ← (try carryOne fg i catch e => do pure (some (← e.toMessageData.format)))
               if let some x := r then
                 notLifted := notLifted.push x
-                mark s!"NOTLIFTED {((toString x).replace "\n" " ").take 1500}"
+                let xs := (toString x).replace "\n" " "
+                mark s!"NOTLIFTED {xs.take 300} … {(xs.drop (xs.length - 900)).toString}"
+                -- (the fact's object, if an unknown: where it was made)
+                fg.withContext do
+                  let t ← instantiateMVars (← fg.getType)
+                  if let some o ← factObj? t.appFn!.appArg! then
+                    let o ← instantiateMVars o
+                    if o.isMVar then
+                      let dcl ← o.mvarId!.getDecl
+                      let top := (← topUnknowns.get).map (·.contains o.mvarId!)
+                      mark s!"NOTLIFTED-OBJ {← ppExpr o} name {dcl.userName} kind {repr dcl.kind} depth {dcl.depth} top {top}"
+                      -- the hypotheses and locals of its context that mention it
+                      for d in ← getLCtx do
+                        if d.isImplementationDetail then continue
+                        let ty ← instantiateMVars d.type
+                        if (ty.find? (· == o)).isSome then
+                          let str := (toString (← ppExpr ty)).replace "\n" " "
+                          mark s!"  MENTION {d.userName} : {str.take 160} … {(str.drop (str.length - 700)).toString}"
                 -- diagnosis: the goal's hypotheses about its binding or property (by key)
                 fg.withContext do
                   let t ← instantiateMVars (← fg.getType)
@@ -3862,6 +4000,11 @@ syntax (name := factsTop) "facts_top " ident ident " as " ident : command
             return
         for (_, _, g) in nes do
           pures := pures.push (g.mvarId!, ← instantiateMVars (← g.mvarId!.getType))
+        let lts ← topLts.get
+        mark s!"{lts.size} start objects assumed to exist at the start (apart from objects made later)"
+        for (_, g) in lts do
+          pures := pures.push (g.mvarId!, ← instantiateMVars (← g.mvarId!.getType))
+        topStart.set none
         PX.mvarId!.assign (pures.foldr (fun (_, t) acc => mkAnd t acc) (mkConst ``True))
         for (pg, _) in pures, i in [:pures.size] do
           let mut pr := hP

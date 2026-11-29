@@ -19,7 +19,7 @@ variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 20000 in
-theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ → Prop} {j : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdX bdP bdRS : Binding} {R fP fRS : ObjId} {dP dRS : FuncData} {ec : F64} {lw le lc sw se sc pw pe pc : Bool} {Q : State → σ → Prop} {bdCR bdE : Binding} {fCR fE : ObjId} {dCR dE : FuncData} {fpC fpE : Footprint} {kC kE : Nat} {PC : State → σ → Prop} {bdI bdPD bdPA bdC bdD bdW bdL bdT bdPF : Binding} {I C D P fPD fPA fPF : ObjId} {dPD dPA : FuncData} {a : Value} {he hc ae ac : Bool} {bdWL bdFQ : Binding} {fWL fFQ : ObjId} {dPF dWL dFQ : FuncData} {fpPF fpWL fpFQ : Footprint} {kP kW kF : Nat} {P1 P2 : State → σ → Prop} {PRu : State → σ → Prop}
+theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ → Prop} {j : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdX bdP bdRS : Binding} {R fP fRS : ObjId} {dP dRS : FuncData} {ec : F64} {lw le lc sw se sc pw pe pc : Bool} {Q : State → σ → Prop} {bdCR bdE : Binding} {fCR fE : ObjId} {dCR dE : FuncData} {fpC fpE : Footprint} {kC kE : Nat} {PC : State → σ → Prop} {bdI bdPD bdPA bdC bdD bdW bdL bdT bdPF : Binding} {I C D P fPD fPA fPF : ObjId} {dPD dPA : FuncData} {a : Value} {he hc ae ac : Bool} {bdWL bdFQ : Binding} {fWL fFQ : ObjId} {dPF dWL dFQ : FuncData} {fpPF fpWL fpFQ : Footprint} {kP kW kF : Nat} {P1 P2 : State → σ → Prop} {PRu : State → σ → Prop} {C0 : ObjId} {alt0 x01 x02 x03 x04 x05 x06 x07 : Value}
     (hlt : fo < s.heap.size)
     (hk : (s.objEntry fo).kind = .func d)
     (hf : kP + kW + kF + kC + kE + 800 ≤ s.fuel)
@@ -57,10 +57,11 @@ theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ
     (hCRk : (s.objEntry fCR).kind = .func dCR)
     (hEo : fE < s.heap.size)
     (hEk : (s.objEntry fE).kind = .func dE)
-    (hComplete : ∀ w2 w h1 C alt bm x1 x2 x3 x4 x5 x6 x7, ReactPerformWork.RenderDone w2 d.env oG R C alt bm x1 x2 x3 x4 x5 x6 x7 →
+    (hPRD : ∀ w h1, PRu w h1 → ∃ bm, ReactPerformWork.RenderDone w d.env oG R C0 alt0 bm x01 x02 x03 x04 x05 x06 x07)
+    (hComplete : ∀ w2 w h1 bm, ReactPerformWork.RenderDone w2 d.env oG R C0 alt0 bm x01 x02 x03 x04 x05 x06 x07 →
       PRu w2 h1 → HI h1 → Frame (ReactPerformWork.fpOwn s.envs.size) w2 w → s.fuel ≤ w.fuel + (kP + kW + kF + 300) + 80 →
-      WP eng answer (j + 1) h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt, x1, x2, x3,
-          .num (F64.fin false 4503599627370496 (-51)), x4, x5, x6, x7, .num (F64.fin false 5629499534213120 (-50)),
+      WP eng answer (j + 1) h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt0, x01, x02, x03,
+          .num (F64.fin false 4503599627370496 (-51)), x04, x05, x06, x07, .num (F64.fin false 5629499534213120 (-50)),
           .null, .num (F64.fin false 0 (-1074)).neg, .num (F64.fin false 0 (-1074))]) w fun _ w' h' =>
         Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h')
     (hfpCE : fpC.binds.all (fun q => q.1 != s.envs.size) = true)
@@ -165,7 +166,7 @@ theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ
         (ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ).jobs || fpC.jobs || fpE.jobs⟩ s w ∧
         s.fuel ≤ w.fuel + (kP + kW + kF + 300) + kC + kE + 300 ∧ Q w h' ∧ HI h' := by
   refine ReactPerformWork.call_spec (n := j + 1) (hHI := hHI) (fpR := ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ)
-    (kR := kP + kW + kF + 300) (kC := kC) (kE := kE) (fpC := fpC) (fpE := fpE) (PC := PC) (PR := PRu) (hlt := hlt) (hk := hk) (hf := by omega) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGX := hGX) (hGXv := hGXv) (hec := hec) (hGP := hGP) (hGPv := hGPv) (hGRS := hGRS) (hGRSv := hGRSv) (hPo := hPo) (hPk := hPk) (hPcode := hPcode) (hPcls := hPcls) (hPmode := hPmode) (hRSo := hRSo) (hRSk := hRSk) (hR := hR) (hRk := hRk) (hRp := hRp) (hRs := hRs) (hRi := hRi) (hGCR := hGCR) (hGCRv := hGCRv) (hGE := hGE) (hGEv := hGEv) (hCRo := hCRo) (hCRk := hCRk) (hEo := hEo) (hEk := hEk) (hComplete := hComplete) (hfpCE := hfpCE) (hfpCS := hfpCS) (hfpCO := hfpCO) (hEnsure := hEnsure) (hfpEB := hfpEB)
+    (kR := kP + kW + kF + 300) (kC := kC) (kE := kE) (fpC := fpC) (fpE := fpE) (PC := PC) (PR := PRu) (hlt := hlt) (hk := hk) (hf := by omega) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGX := hGX) (hGXv := hGXv) (hec := hec) (hGP := hGP) (hGPv := hGPv) (hGRS := hGRS) (hGRSv := hGRSv) (hPo := hPo) (hPk := hPk) (hPcode := hPcode) (hPcls := hPcls) (hPmode := hPmode) (hRSo := hRSo) (hRSk := hRSk) (hR := hR) (hRk := hRk) (hRp := hRp) (hRs := hRs) (hRi := hRi) (hGCR := hGCR) (hGCRv := hGCRv) (hGE := hGE) (hGEv := hGEv) (hCRo := hCRo) (hCRk := hCRk) (hEo := hEo) (hEk := hEk) (hPRD := hPRD) (hComplete := hComplete) (hfpCE := hfpCE) (hfpCS := hfpCS) (hfpCO := hfpCO) (hEnsure := hEnsure) (hfpEB := hfpEB)
     (hRender := ?render) (hfpRE := ?fRE) (hfpRC := ?fRC) (hfpRS := ?fRS) (hfpRO := ?fRO)
   case fRE =>
     simp only [ReactRenderSync.fpRS, List.all_append, binds_avoid r_fpPB (Nat.le_refl _),

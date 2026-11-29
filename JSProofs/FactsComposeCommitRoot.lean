@@ -8,7 +8,7 @@ import JSProofs.ReactMarkFinished
 /-! commitRootImpl with the click's passes, composed in Lean: markRootFinished by `mrf_spec`, the before-mutation pass by `cbm_comp`, the mutation pass by
 `fme_comp`, the layout pass by `fle_comp`, the spawned work by `fsp_comp`. -/
 
-facts_form ReactCommitRootFn.cmr_spec
+facts_form ReactCommitRootFn.cmr_spec hiding bFW
 facts_form ReactMarkFinished.mrf_spec
 
 namespace ReactCommitRootFn
@@ -45,13 +45,13 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
       have hw := ‹Frame _ s _›
       exact ⟨hF, frame_trans hw hF, by omega, rfl, ⟨SI, Nat.le_trans hw.heap_le hSI1, hSI2, hSI3, hSI4, hSI5, hSI6⟩,
         hev, hen⟩
-  | hMEf => ReactFlushMutation.fme_comp (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (FR := FR) (RSI := RSI)
+  | hMEf => ReactFlushMutation.fme_comp (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (FR := FR) (R := R) (RSI := RSI)
       (RDSI := RDSI) (ec := ec) (tv := tv) (pv := pv) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hPC, -, hF, hst2, hec2, hT2, hp2⟩
       rw [he] at hF hst2 hec2
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, hPC, hst2, hec2, hT2, hp2⟩
-  | hLEf => ReactFlushLayout.fle_comp (RSI := RSI) (RDSI := RDSI) with u_d.env = d.env by
+  | hLEf => ReactFlushLayout.fle_comp (R := R) (RSI := RSI) (RDSI := RDSI) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hF, rfl, hst3⟩
       rw [he] at hF hst3

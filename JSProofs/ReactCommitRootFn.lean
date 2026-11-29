@@ -20,6 +20,16 @@ open ReactFacts (BindIs PropIs SelInfo PropHas)
 
 namespace ReactCommitRootFn
 
+/-- A binding's value for whatever map the record has (the form a callee's binding premise is matched with). -/
+theorem bindIs_forall {w : State} {g : EnvId} {x : JSStr} {v : Value} (h : ReactFacts.BindIs w g x v) :
+    ∀ bm o, Scope.declLike? (w.envEntry g) = some (bm, o) →
+      ∃ bd, bm[x]? = some bd ∧ bd.value = some v ∧ bd.mutable = true := by
+  obtain ⟨bm0, o0, bd, hd, hx, hv, hm⟩ := h
+  intro bm o hd'
+  rw [hd] at hd'
+  cases hd'
+  exact ⟨bd, hx, hv, hm⟩
+
 /-- What `commitRoot` itself writes. -/
 def FPC (g : EnvId) (FR RSI RDSI : ObjId) : Footprint :=
   ⟨[(g, JSStr.ofString "pendingEffectsRemainingLanes"), (g, JSStr.ofString "pendingViewTransitionEvents"),
@@ -39,7 +49,7 @@ set_option maxRecDepth 40000 in
 set_option maxHeartbeats 8000000 in
 theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId}
-    {bRL bCU bM bVE bTT bSV bT bD bE bB bS bME bLE bSP : Binding}
+    {bRL bCU bM bVE bTT bSV bT bD bE bB bS bME bLE bSP bFW : Binding}
     {FR R RSI RDSI fM fB fME fLE fSP E : ObjId} {sl ul srl sst tv pv ev0 : Value} {rs rf ec : F64}
     {rlw rle rlc rcw rce rcc rsw rse rsc rfw rfe rfc cne cnc cpe cpc te tc pe pc : Bool} {cnw cpw : Value}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d)
@@ -63,6 +73,8 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (gS : bG[JSStr.ofString "pendingEffectsStatus"]? = some bS) (gSm : bS.mutable = true)
     (gSv : bS.value.isSome = true)
     (gME : bG[JSStr.ofString "flushMutationEffects"]? = some bME) (gMEv : bME.value = some (.obj fME))
+    (gFW : bG[JSStr.ofString "pendingFinishedWork"]? = some bFW) (gFWv : bFW.value = some (.obj R))
+    (gFWm : bFW.mutable = true)
     (gLE : bG[JSStr.ofString "flushLayoutEffects"]? = some bLE) (gLEv : bLE.value = some (.obj fLE))
     (gSP : bG[JSStr.ofString "flushSpawnedWork"]? = some bSP) (gSPv : bSP.value = some (.obj fSP))
     (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true)
@@ -110,20 +122,25 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hfpB : ∀ p, p ∈ fpB.binds → p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "executionContext",
       JSStr.ofString "pendingEffectsStatus", JSStr.ofString "shouldStartViewTransition",
       JSStr.ofString "flushMutationEffects", JSStr.ofString "flushLayoutEffects", JSStr.ofString "flushSpawnedWork",
-      JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "pendingViewTransitionEvents", JSStr.ofString "pendingTransitionTypes"]))
+      JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "pendingViewTransitionEvents", JSStr.ofString "pendingTransitionTypes",
+      JSStr.ofString "pendingFinishedWork"]))
     (hfpBp : ∀ p, p ∈ fpB.props → p.1 ≠ RSI ∧ p.1 ≠ RDSI ∧ p.1 ≠ fME ∧ p.1 ≠ fLE ∧ p.1 ≠ fSP ∧
       p ≠ (FR, .str (JSStr.ofString "pendingLanes")))
     (hMEf : ∀ w h1, Frame (((FPC d.env FR RSI RDSI).union fpM).union fpB) s w → HI h1 →
       BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 4503599627370496 (-52))) →
       BindIs w d.env (JSStr.ofString "executionContext") (.num ec) →
       PropIs w RSI (JSStr.ofString "T") tv → PropIs w RDSI (JSStr.ofString "p") pv →
-      SelInfo w d.env E ev0 s.heap.size → K ≤ w.fuel →
+      SelInfo w d.env E ev0 s.heap.size → (∀ bm o, Scope.declLike? (w.envEntry d.env) = some (bm, o) → ∃ bd, bm[JSStr.ofString "pendingFinishedWork"]? = some bd ∧
+        bd.value = some (.obj R) ∧ bd.mutable = true) → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fME) .undefined #[]) w fun v w' h' =>
         Frame fpME w w' ∧ Frame ((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME) s w' ∧ w.fuel ≤ w'.fuel + K ∧ Q1 w' h')
     (hfpME : ∀ p, p ∈ fpME.binds → p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "flushLayoutEffects",
-      JSStr.ofString "flushSpawnedWork", JSStr.ofString "pendingViewTransitionEvents", JSStr.ofString "pendingTransitionTypes"]))
+      JSStr.ofString "flushSpawnedWork", JSStr.ofString "pendingViewTransitionEvents", JSStr.ofString "pendingTransitionTypes",
+      JSStr.ofString "pendingFinishedWork"]))
     (hfpMEp : ∀ p, p ∈ fpME.props → p.1 ≠ fLE ∧ p.1 ≠ fSP ∧ p ≠ (FR, .str (JSStr.ofString "pendingLanes")))
-    (hLEf : ∀ w h1, Frame ((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME) s w → Q1 w h1 → K ≤ w.fuel →
+    (hLEf : ∀ w h1, Frame ((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME) s w → Q1 w h1 →
+      (∀ bm o, Scope.declLike? (w.envEntry d.env) = some (bm, o) → ∃ bd, bm[JSStr.ofString "pendingFinishedWork"]? = some bd ∧
+        bd.value = some (.obj R) ∧ bd.mutable = true) → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fLE) .undefined #[]) w fun v w' h' =>
         Frame fpLE w w' ∧ Frame (((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME).union fpLE) s w' ∧ w.fuel ≤ w'.fuel + K ∧ Q2 w' h')
     (hfpLE : ∀ p, p ∈ fpLE.binds → p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "flushSpawnedWork",
@@ -234,7 +251,7 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       JSStr.ofString "shouldStartViewTransition", JSStr.ofString "flushMutationEffects",
       JSStr.ofString "flushLayoutEffects", JSStr.ofString "flushSpawnedWork", JSStr.ofString "ReactSharedInternals",
       JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "pendingViewTransitionEvents",
-      JSStr.ofString "pendingTransitionTypes"] → (d.env, x) ∉ fpB.binds := fun x hx hm => (hfpB _ hm).2 rfl hx
+      JSStr.ofString "pendingTransitionTypes", JSStr.ofString "pendingFinishedWork"] → (d.env, x) ∉ fpB.binds := fun x hx hm => (hfpB _ hm).2 rfl hx
   have bVE := hbw2 _ (hnB (JSStr.ofString "pendingViewTransitionEvents") (by simp))
   have bTT := hbw2 _ (hnB (JSStr.ofString "pendingTransitionTypes") (by simp))
   have hVE2 : BindIs w2 d.env (JSStr.ofString "pendingViewTransitionEvents") .null := by
@@ -284,7 +301,14 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   js_until [] [hfw2, hE2, hd2, b1, b2, b3, b4, b5, b6, hS2, hGd2, hT2.1, hT2.2, hD2.1, hD2.2, hME2, hlt2 RSI hRSI, hlt2 RDSI hRDSI, hlt2 fME hMEo, Std.HashMap.getElem?_modify, gS, gSm, gSv, gME, gMEv, hfw1, hE1, hEd1, hS1, hGd1, hR1, hT1, hD1, hB1, hFRk1, hFRn1, hFRp1, hlt1 R hR, hlt1 FR hFR, hlt1 RSI hRSI, hlt1 RDSI hRDSI, hlt1 fB hBo, gVE, gVEm, gVEv, gTT, gTTm, gTTv, gSV, gSVm, gSVv, gT, gTv, gD, gDv, gE, gEv, gEm, gB, gBv, hRs, hRf, hrs, hrf, hrs2, hFRk, hRSIk, hRSIt, hRDSIk, hRDSIp, dRF, Ne.symm dRF, dTD, Ne.symm dTD, dTF, Ne.symm dTF, dDF, Ne.symm dDF, dTR, Ne.symm dTR, dDR, Ne.symm dDR, hBk, e1, e1', e4, hG, hGe, gRL, gRLm, gRLv, gCU, gCUv, gM, gMv, hMo, hMk, hR, hRk, hRl, hRc, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   obtain ⟨dME, hMEk⟩ := hMEc
   refine ⟨by js_norm [CallableC, hlt2 fME hMEo, hME2, hMEk, dMF, dMT, dMD, Ne.symm dMF, Ne.symm dMT, Ne.symm dMD], ?_⟩
-  refine wp_mono (hMEf _ _ ?fr3 hHI ?bs ?be ?pt ?pp ?sel (by simp; omega)) ?_
+  refine wp_mono (hMEf _ _ ?fr3 hHI ?bs ?be ?pt ?pp ?sel ?pfw (by simp; omega)) ?_
+  case pfw =>
+    refine bindIs_forall ?_
+    have b9 := hbw2 _ (hnB (JSStr.ofString "pendingFinishedWork") (by simp))
+    unfold BindIs
+    rw [setEnv_envEntry_self _ _ _ (by simpa using hGd2)]
+    simp only [declLike_withBindings', hd2, Option.map]
+    simp [Std.HashMap.getElem?_modify, b9, gFW, gFWv, gFWm]
   case sel =>
     exact SelInfo.setEnv_modify (SelInfo.setProp (SelInfo.setProp (SelInfo.setEnv_modify hSel2 hGd2 rfl (by simp))
       hRDSI _ _) hRSI _ _) (by simpa using hGd2)
@@ -326,6 +350,10 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     rfl)
   have c1 := hbw3 (JSStr.ofString "flushLayoutEffects") (fun hm => (hfpME _ hm).2 rfl (by simp))
   have c2 := hbw3 (JSStr.ofString "flushSpawnedWork") (fun hm => (hfpME _ hm).2 rfl (by simp))
+  have hFW3 : BindIs w3 d.env (JSStr.ofString "pendingFinishedWork") (.obj R) := by
+    have c9 := hbw3 (JSStr.ofString "pendingFinishedWork") (fun hm => (hfpME _ hm).2 rfl (by simp))
+    have b9 := hbw2 _ (hnB (JSStr.ofString "pendingFinishedWork") (by simp))
+    unfold BindIs; rw [hd3]; simp [c9, b9, Std.HashMap.getElem?_modify, gFW, gFWv, gFWm]
   have b7 := hbw2 _ (hnB (JSStr.ofString "flushLayoutEffects") (by simp))
   have b8 := hbw2 _ (hnB (JSStr.ofString "flushSpawnedWork") (by simp))
   have hS3 : s.envs.size < w3.envs.size := Nat.lt_of_lt_of_le (by simp; omega) hF3.envs_le
@@ -346,7 +374,7 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     Nat.lt_of_lt_of_le (by simpa using hlt2 o ho) hF3.heap_le
   have hGd3 : d.env < w3.envs.size := Nat.lt_trans hG hS3
   js_until [] [hGd3, hE3, hd3, c1, c2, b7, b8, hS3, hLE3, hlt3 fLE hLEo, hLEk, Std.HashMap.getElem?_modify, gLE, gLEv, gSP, gSPv, hfw2, hE2, hd2, b1, b2, b3, b4, b5, b6, hS2, hGd2, hT2.1, hT2.2, hD2.1, hD2.2, hME2, hlt2 RSI hRSI, hlt2 RDSI hRDSI, hlt2 fME hMEo, Std.HashMap.getElem?_modify, gS, gSm, gSv, gME, gMEv, hfw1, hE1, hEd1, hS1, hGd1, hR1, hT1, hD1, hB1, hFRk1, hFRn1, hFRp1, hlt1 R hR, hlt1 FR hFR, hlt1 RSI hRSI, hlt1 RDSI hRDSI, hlt1 fB hBo, gVE, gVEm, gVEv, gTT, gTTm, gTTv, gSV, gSVm, gSVv, gT, gTv, gD, gDv, gE, gEv, gEm, gB, gBv, hRs, hRf, hrs, hrf, hrs2, hFRk, hRSIk, hRSIt, hRDSIk, hRDSIp, dRF, Ne.symm dRF, dTD, Ne.symm dTD, dTF, Ne.symm dTF, dDF, Ne.symm dDF, dTR, Ne.symm dTR, dDR, Ne.symm dDR, hBk, e1, e1', e4, hG, hGe, gRL, gRLm, gRLv, gCU, gCUv, gM, gMv, hMo, hMk, hR, hRk, hRl, hRc, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
-  refine ⟨by js_norm [CallableC, hLE3, hLEk, hlt3 fLE hLEo], wp_mono (hLEf _ _ hFs3 hQ1 (by omega)) ?_⟩
+  refine ⟨by js_norm [CallableC, hLE3, hLEk, hlt3 fLE hLEo], wp_mono (hLEf _ _ hFs3 hQ1 (bindIs_forall hFW3) (by omega)) ?_⟩
   rintro v4 w4 h4 ⟨hF4, hFs4, hfu4, hQ2⟩
   have hPL3 : PropHas w3 FR (JSStr.ofString "pendingLanes") (.num (F64.fin false 0 (-1074))) := by
     refine PropHas.frame ?_ hF3 (by simpa using hlt2 FR hFR) (fun hm => (hfpMEp _ hm).2.2 rfl)

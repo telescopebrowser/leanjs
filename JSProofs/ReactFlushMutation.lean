@@ -45,7 +45,7 @@ theorem fme_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hGS : bG[JSStr.ofString "pendingEffectsStatus"]? = some bdS) (hGSv : bdS.value = some (.num (F64.fin false 4503599627370496 (-52))))
     (hGSm : bdS.mutable = true)
     (hGR : bG[JSStr.ofString "pendingEffectsRoot"]? = some bdR) (hGRv : bdR.value = some (.obj FR))
-    (hGF : bG[JSStr.ofString "pendingFinishedWork"]? = some bdF) (hGFv : bdF.value = some (.obj R))
+    (hGF : bG[JSStr.ofString "pendingFinishedWork"]? = some bdF) (hGFv : bdF.value = some (.obj R)) (hGFm : bdF.mutable = true)
     (hGL : bG[JSStr.ofString "pendingEffectsLanes"]? = some bdL) (hGLv : bdL.value = some lv)
     (hGT : bG[JSStr.ofString "ReactSharedInternals"]? = some bdT) (hGTv : bdT.value = some (.obj RSI))
     (hGD : bG[JSStr.ofString "ReactDOMSharedInternals"]? = some bdD) (hGDv : bdD.value = some (.obj RDSI))
