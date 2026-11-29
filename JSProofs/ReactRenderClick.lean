@@ -63,7 +63,8 @@ theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ
       WP eng answer (j + 1) h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt0, x01, x02, x03,
           .num (F64.fin false 4503599627370496 (-51)), x04, x05, x06, x07, .num (F64.fin false 5629499534213120 (-50)),
           .null, .num (F64.fin false 0 (-1074)).neg, .num (F64.fin false 0 (-1074))]) w fun _ w' h' =>
-        Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h' ∧ ReactEnsureCall.Queued w w' d.env)
+        Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h' ∧ ReactEnsureCall.Queued w w' d.env ∧
+          ReactFacts.RootOut w' R)
     (hfpCE : fpC.binds.all (fun q => q.1 != s.envs.size) = true)
     (hfpCS : (d.env, JSStr.ofString "ensureRootIsScheduled") ∉ fpC.binds)
     (hfpCO : fpC.props.all (fun q => q.1 != fE) = true)
@@ -161,14 +162,16 @@ theorem work_render {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI : σ
     (c_FO : fpFQ.props.all (fun q => q.1 != fCR && q.1 != fE) = true)
     (c_ICR : I ≠ fCR) (c_IE : I ≠ fE)
     (hfpPj : fpPF.jobs = false) (hfpWj : fpWL.jobs = false) (hfpFj : fpFQ.jobs = false) (hfpEj : fpE.jobs = false)
+    (hfpEk : ∀ k ∈ ReactFacts.rootOutKeys, (R, PropKey.str k) ∉ fpE.props)
     (hHI : HI h) :
     WP eng answer (j + 2) h (callImpl eng (.obj fo) t #[.obj R, .num (F64.fin false 4503599627370496 (-51)), .bool true]) s
       fun v w h' => v = .undefined ∧ Frame ⟨(ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ).binds ++ fpC.binds ++ fpE.binds,
         (ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ).props ++ fpC.props ++ fpE.props,
         (ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ).jobs || fpC.jobs || fpE.jobs⟩ s w ∧
-        s.fuel ≤ w.fuel + (kP + kW + kF + 300) + kC + kE + 300 ∧ Q w h' ∧ HI h' ∧ ReactEnsureCall.Queued s w d.env := by
+        s.fuel ≤ w.fuel + (kP + kW + kF + 300) + kC + kE + 300 ∧ Q w h' ∧ HI h' ∧ ReactEnsureCall.Queued s w d.env ∧
+        ReactFacts.RootOut w R := by
   refine ReactPerformWork.call_spec (n := j + 1) (hHI := hHI) (fpR := ReactRenderSync.fpRS d.env I fpPF fpWL fpFQ)
-    (kR := kP + kW + kF + 300) (kC := kC) (kE := kE) (fpC := fpC) (fpE := fpE) (PC := PC) (PR := PRu) (hlt := hlt) (hk := hk) (hf := by omega) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGX := hGX) (hGXv := hGXv) (hec := hec) (hGP := hGP) (hGPv := hGPv) (hGRS := hGRS) (hGRSv := hGRSv) (hPo := hPo) (hPk := hPk) (hPcode := hPcode) (hPcls := hPcls) (hPmode := hPmode) (hRSo := hRSo) (hRSk := hRSk) (hR := hR) (hRk := hRk) (hRp := hRp) (hRs := hRs) (hRi := hRi) (hGCR := hGCR) (hGCRv := hGCRv) (hGE := hGE) (hGEv := hGEv) (hCRo := hCRo) (hCRk := hCRk) (hEo := hEo) (hEk := hEk) (hPRD := hPRD) (hComplete := hComplete) (hfpCE := hfpCE) (hfpCS := hfpCS) (hfpCO := hfpCO) (hEnsure := hEnsure) (hfpRj := by simp [ReactRenderSync.fpRS, hfpPj, hfpWj, hfpFj]) (hfpEj := hfpEj) (hfpEB := hfpEB)
+    (kR := kP + kW + kF + 300) (kC := kC) (kE := kE) (fpC := fpC) (fpE := fpE) (PC := PC) (PR := PRu) (hlt := hlt) (hk := hk) (hf := by omega) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGX := hGX) (hGXv := hGXv) (hec := hec) (hGP := hGP) (hGPv := hGPv) (hGRS := hGRS) (hGRSv := hGRSv) (hPo := hPo) (hPk := hPk) (hPcode := hPcode) (hPcls := hPcls) (hPmode := hPmode) (hRSo := hRSo) (hRSk := hRSk) (hR := hR) (hRk := hRk) (hRp := hRp) (hRs := hRs) (hRi := hRi) (hGCR := hGCR) (hGCRv := hGCRv) (hGE := hGE) (hGEv := hGEv) (hCRo := hCRo) (hCRk := hCRk) (hEo := hEo) (hEk := hEk) (hPRD := hPRD) (hComplete := hComplete) (hfpCE := hfpCE) (hfpCS := hfpCS) (hfpCO := hfpCO) (hEnsure := hEnsure) (hfpRj := by simp [ReactRenderSync.fpRS, hfpPj, hfpWj, hfpFj]) (hfpEj := hfpEj) (hfpEk := hfpEk) (hfpEB := hfpEB)
     (hRender := ?render) (hfpRE := ?fRE) (hfpRC := ?fRC) (hfpRS := ?fRS) (hfpRO := ?fRO)
   case fRE =>
     simp only [ReactRenderSync.fpRS, List.all_append, binds_avoid r_fpPB (Nat.le_refl _),

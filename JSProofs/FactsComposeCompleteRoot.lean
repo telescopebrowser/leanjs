@@ -25,7 +25,8 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
             ⟨[(d.env, JSStr.ofString "selectionInformation"), (d.env, JSStr.ofString "eventsEnabled"),
               (d.env, JSStr.ofString "_enabled")], [(FR, .str (JSStr.ofString "current"))], false⟩)).union
           (ReactFlushLayout.FPL d.env RSI RDSI)).union
-          ((ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env)))) s w ∧ ReactEnsureCall.Queued s w d.env)
+          ((ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env)))) s w ∧ ReactEnsureCall.Queued s w d.env ∧
+      ReactFacts.RootOut w FR)
   | hPEf => ReactNoEffects.pending_none with u_d.env = d.env by
       rintro v w' h' ⟨-, hF, hfu, rfl⟩
       exact ⟨hF, by omega, rfl⟩
@@ -35,11 +36,13 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hP, hFc⟩
       rw [he] at hP hFc
-      obtain ⟨w0, ⟨hA, hD, hc, hT, hp, hQ⟩, hF0⟩ := hP
+      obtain ⟨w0, ⟨hA, hD, hc, hT, hp, hQ, hRO⟩, hF0⟩ := hP
       exact ⟨by omega, ⟨w0, ⟨hA, hD, hc, hT, hp⟩, hF0⟩, frame_trans ‹Frame _ s _› hFc,
         ReactEnsureCall.queued_before ‹Frame _ s _› (by first | rfl | simp [Footprint.union, FPE, ReactCommitRootFn.FPC, ReactMarkFinished.FPM, ReactBeforeMutation.FB,
           ReactFlushMutation.FPRE, ReactCommitRoot.F0, ReactFlushLayout.FPL])
-          (ReactEnsureCall.queued_after hQ hF0 rfl (by simp))⟩
+          (ReactEnsureCall.queued_after hQ hF0 rfl (by simp)),
+        ReactFacts.RootOut.frame hRO hF0
+          (lt_of_props_ne_none (by obtain ⟨_, _, _, h⟩ := hRO.1; rw [h]; simp)) (by simp)⟩
 
 facts_form crw_spec
 
@@ -70,15 +73,16 @@ facts_compose crw_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
               (d.env, JSStr.ofString "_enabled")], [(FR, .str (JSStr.ofString "current"))], false⟩)).union
           (ReactFlushLayout.FPL d.env RSI RDSI)).union
           ((ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env)))).union {})) s w ∧
-      ReactEnsureCall.Queued s w d.env)
+      ReactEnsureCall.Queued s w d.env ∧ ReactFacts.RootOut w FR)
   | hCRf => cpr_comp (EA := EA) (XA := XA) (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (gP := gP) (itv := itv) (ipv := ipv) (bFSR := bFSR)
       (bEn := bEn) (fEn := fEn) (RSI := RSI) (RDSI := RDSI) (oG := oG) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, w0, hPc, hF0⟩
       rw [he] at hPc
       have hw := ‹Frame _ s w›
-      obtain ⟨hPa, hPf, hQ⟩ := hPc
+      obtain ⟨hPa, hPf, hQ, hRO⟩ := hPc
       exact ⟨by omega, ⟨w, w0, hw, ⟨hPa, hPf⟩, hF0⟩, frame_trans hw (frame_trans hPf hF0),
-        ReactEnsureCall.queued_before hw rfl (ReactEnsureCall.queued_after hQ hF0 rfl (by simp))⟩
+        ReactEnsureCall.queued_before hw rfl (ReactEnsureCall.queued_after hQ hF0 rfl (by simp)),
+        ReactFacts.RootOut.frame hRO hF0 (lt_of_props_ne_none (by obtain ⟨_, _, _, h⟩ := hRO.1; rw [h]; simp)) (by simp)⟩
 
 end ReactCommitEntry

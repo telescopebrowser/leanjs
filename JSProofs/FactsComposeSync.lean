@@ -94,6 +94,7 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
   | hfpWj := rfl
   | hfpFj := rfl
   | hfpEj := rfl
+  | hfpEk := by simp [ReactEnsureRoot.fpS]
   | r_Prep => ReactPrepareFresh.call_spec (d := { dPF with env := d.env }) (oG := oG) (X := pX) (A := pA) (Qo := pQo)
       (U := pU) (F := pF) (Fa := pFa) (H := pH)
       (fl := qfl) (hc := qhc) (fl' := qfl') (al := qal) (vT := qvT) (vL := qvL) (vC := qvC) (vMP := qvMP) (vMS := qvMS) (vUQ := qvUQ) (vS := qvS) (vI := qvI) (vR := qvR) (vRC := qvRC) (hcle := qhcle) (hclc := qhclc) (x0e := qx0e) (x0c := qx0c) (x1e := qx1e) (x1c := qx1c) (x2e := qx2e) (x2c := qx2c) (x3e := qx3e) (x3c := qx3c) (x4e := qx4e) (x4c := qx4c) (x5e := qx5e) (x5c := qx5c) (x6e := qx6e) (x6c := qx6c) (x7e := qx7e) (x7c := qx7c) (x8e := qx8e) (x8c := qx8c) (x9e := qx9e) (x9c := qx9c) (x10e := qx10e) (x10c := qx10c) (x11e := qx11e) (x11c := qx11c) (x12e := qx12e) (x12c := qx12c) (x13e := qx13e) (x13c := qx13c) (x14e := qx14e) (x14c := qx14c) (x15e := qx15e) (x15c := qx15c) (qpe := qqpe) (qpc := qqpc) (une := qune) (unc := qunc) (fle := qfle) (flc := qflc) (fale := qfale) (falc := qfalc)
@@ -201,7 +202,9 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
            exact hh
          exact ⟨frame_trans hP.2.1 hF0, Nat.le_trans hfu (Nat.add_le_add_left hkC _),
            ⟨w, v, ctv, cpv, ⟨wL, e, _, Cn, F, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hPLL, hPX, frame_trans hFe hOwn⟩, hq0⟩, hHIw,
-           ReactEnsureCall.queued_after hP.2.2 hF0 rfl (by simp)⟩
+           ReactEnsureCall.queued_after hP.2.2.1 hF0 rfl (by simp),
+           ReactFacts.RootOut.frame hP.2.2.2 hF0 (ReactFacts.RootOut.lt hP.2.2.2)
+             (by simp)⟩
   | hEnsure := fun w3 w h1 hPC hHI1 hO hfw => by
       obtain ⟨ws, v, tvv, pvv, hRF, hpost⟩ := hPC
       have hpost0 := hpost
@@ -259,7 +262,7 @@ facts_compose sync_render_comp {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} 
     (kW := (400 + kWL + 20 + 300) + kC + 20 + 300)
     (Q := fun x h => ReactFlushSync.After x dW.env oG R cbFSR ∧
       (∃ a b c, (x.objEntry R).props.get? (.str "pendingLanes") = some (.data (.num (F64.fin false 0 (-1074))) a b c)) ∧
-      (∃ e y fe, (∃ ws v tvv pvv, (∃ wL e e2 Cn F C he hc lvI lvR lvRC lfK lvUQ lvRC2 lPp lvr lvf lvc lcur lcv, Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := dW.env } oG lVS lCS lCF lRI pX lvr lvf lvc lCu lCx lcur lcv pFa wR_e_fl lvI lvR lvRC wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc I lfK lOP (.obj C) wxE he hc lX wfl lvUQ lvRC2 wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec lPp wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧ Facts.holds [Fact.prop pX (.str (JSStr.ofString "flags")) (some (.data (.num (numberBinOp .bitAnd qfl (F64.fin false 5062151534280704 (-22)))) true qx2e qx2c)), Fact.prop pX (.str (JSStr.ofString "deletions")) (some (.data .null true qx4e qx4c)), Fact.prop pX (.str (JSStr.ofString "lanes")) (some (.data qvL true qx6e qx6c)), Fact.prop pX (.str (JSStr.ofString "sibling")) (some (.data qvS true qx12e qx12c)), Fact.prop pX (.str (JSStr.ofString "pendingProps")) (some (.data .null true qx0e qx0c)), Fact.prop pX (.str (JSStr.ofString "type")) (some (.data qvT true qx1e qx1c)), Fact.prop pX (.str (JSStr.ofString "memoizedState")) (some (.data qvMS true qx9e qx9c)), Fact.prop pX (.str (JSStr.ofString "updateQueue")) (some (.data qvUQ true qx10e qx10c)), Fact.prop pX (.str (JSStr.ofString "index")) (some (.data qvI true qx13e qx13c)), Fact.prop pX (.str (JSStr.ofString "ref")) (some (.data qvR true qx14e qx14c)), Fact.prop pX (.str (JSStr.ofString "refCleanup")) (some (.data qvRC true qx15e qx15c)), Fact.prop pH (.str (JSStr.ofString "childLanes")) (some (.data (.num (numberBinOp .bitOr qhc (F64.fin false 4503599627370496 (-51)))) true qhcle qhclc)), Fact.prop pF (.str (JSStr.ofString "lanes")) (some (.data (.num (numberBinOp .bitOr qfl' (F64.fin false 4503599627370496 (-51)))) true qfle qflc))] wL ∧ Frame (((ReactRenderSync.fpEnd e dW.env I).union (ReactFinishQueueing.fp dW.env)).union (ReactPerformWork.fpOwn e2)) wL ws) ∧ ReactCommitEntry.crw_comp.Post σ HI cEA cXA cdom I cRDSI ckP cR1 cR2 cgP cbFSR cbEn fe tvv pvv { cD with env := dW.env } ws oG R pX v y h) ∧ Frame ((ReactPerformWork.fpOwn e).union (ReactEnsureRoot.fpS dW.env)) y x) ∧ ReactEnsureCall.Queued s x dW.env)
+      (∃ e y fe, (∃ ws v tvv pvv, (∃ wL e e2 Cn F C he hc lvI lvR lvRC lfK lvUQ lvRC2 lPp lvr lvf lvc lcur lcv, Facts.holds (ReactWorkLoop.work_loop_comp.PL { lD with env := dW.env } oG lVS lCS lCF lRI pX lvr lvf lvc lCu lCx lcur lcv pFa wR_e_fl lvI lvR lvRC wR_e_e3 wR_e_e5 wR_e_c3 wR_e_c5 wR_e_re wR_e_rc I lfK lOP (.obj C) wxE he hc lX wfl lvUQ lvRC2 wr_e2 wr_c2 wr_e3 wr_c3 we5 wc5 we8 wc8 wrew wrec lPp wB_e3 wB_se3 wB_sc3 wB_le3 wB_lc3 Cn F) wL ∧ Facts.holds [Fact.prop pX (.str (JSStr.ofString "flags")) (some (.data (.num (numberBinOp .bitAnd qfl (F64.fin false 5062151534280704 (-22)))) true qx2e qx2c)), Fact.prop pX (.str (JSStr.ofString "deletions")) (some (.data .null true qx4e qx4c)), Fact.prop pX (.str (JSStr.ofString "lanes")) (some (.data qvL true qx6e qx6c)), Fact.prop pX (.str (JSStr.ofString "sibling")) (some (.data qvS true qx12e qx12c)), Fact.prop pX (.str (JSStr.ofString "pendingProps")) (some (.data .null true qx0e qx0c)), Fact.prop pX (.str (JSStr.ofString "type")) (some (.data qvT true qx1e qx1c)), Fact.prop pX (.str (JSStr.ofString "memoizedState")) (some (.data qvMS true qx9e qx9c)), Fact.prop pX (.str (JSStr.ofString "updateQueue")) (some (.data qvUQ true qx10e qx10c)), Fact.prop pX (.str (JSStr.ofString "index")) (some (.data qvI true qx13e qx13c)), Fact.prop pX (.str (JSStr.ofString "ref")) (some (.data qvR true qx14e qx14c)), Fact.prop pX (.str (JSStr.ofString "refCleanup")) (some (.data qvRC true qx15e qx15c)), Fact.prop pH (.str (JSStr.ofString "childLanes")) (some (.data (.num (numberBinOp .bitOr qhc (F64.fin false 4503599627370496 (-51)))) true qhcle qhclc)), Fact.prop pF (.str (JSStr.ofString "lanes")) (some (.data (.num (numberBinOp .bitOr qfl' (F64.fin false 4503599627370496 (-51)))) true qfle qflc))] wL ∧ Frame (((ReactRenderSync.fpEnd e dW.env I).union (ReactFinishQueueing.fp dW.env)).union (ReactPerformWork.fpOwn e2)) wL ws) ∧ ReactCommitEntry.crw_comp.Post σ HI cEA cXA cdom I cRDSI ckP cR1 cR2 cgP cbFSR cbEn fe tvv pvv { cD with env := dW.env } ws oG R pX v y h) ∧ Frame ((ReactPerformWork.fpOwn e).union (ReactEnsureRoot.fpS dW.env)) y x) ∧ ReactEnsureCall.Queued s x dW.env ∧ ReactFacts.RootOut x R)
   | hWork => ReactRenderClick.work_render_fin (fo := fW) (d := dW) (t := .undefined) (j := j)
       (pX := pX) (pA := pA) (pQo := pQo) (pU := pU) (pF := pF) (pFa := pFa) (pH := pH)
       (lD := lD) (lX := lX) (lOP := lOP)
@@ -273,9 +276,9 @@ facts_compose sync_render_comp {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} 
       -- one binding hold two values)
       (bdW := wbdW) (bdL := wbdL) (bdX := wbdX) (bdP := wbdP) (fP := wfP) (dP := wdP) same
       by intro v w' h' hq
-         obtain ⟨-, hF, hfu, ⟨hA, hPL, e, y, fe, hPC, hFy⟩, hHI, hQ⟩ := hq
+         obtain ⟨-, hF, hfu, ⟨hA, hPL, e, y, fe, hPC, hFy⟩, hHI, hQ, hRO⟩ := hq
          exact ⟨hF, by omega, ⟨after_restore hA, hPL, ⟨e, y, fe, hPC, frame_restore hFy s⟩,
-           ReactEnsureCall.queued_before ‹Frame {} s _› rfl hQ⟩, hHI⟩
+           ReactEnsureCall.queued_before ‹Frame {} s _› rfl hQ, hRO⟩, hHI⟩
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 20000 in
@@ -324,6 +327,6 @@ facts_compose microtask_render_comp {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncD
       (wR_e_fl := wR_e_fl) (wR_e_e3 := wR_e_e3) (wR_e_e5 := wR_e_e5) (wR_e_c3 := wR_e_c3) (wR_e_c5 := wR_e_c5) (wR_e_re := wR_e_re) (wR_e_rc := wR_e_rc) (wxE := wxE) (wfl := wfl) (wr_e2 := wr_e2) (wr_c2 := wr_c2) (wr_e3 := wr_e3) (wr_c3 := wr_c3) (we5 := we5) (wc5 := wc5) (we8 := we8) (wc8 := wc8) (wrew := wrew) (wrec := wrec) (wB_e3 := wB_e3) (wB_se3 := wB_se3) (wB_sc3 := wB_sc3) (wB_le3 := wB_le3) (wB_lc3 := wB_lc3) (cbFSR := bdF)
       (kWL := kWL) (kC := kC)
       by intro v w' h' hq; exact ⟨hq.2.1, by have := hq.2.2.1; omega, hq.2.2.2.1.1, hq.2.2.2.1.2.1, hq.2.2.2.1.2.2.1, hq.2.2.2.2,
-        hq.2.2.2.1.2.2.2⟩
+        hq.2.2.2.1.2.2.2.1, hq.2.2.2.1.2.2.2.2⟩
 
 end ReactRenderClick

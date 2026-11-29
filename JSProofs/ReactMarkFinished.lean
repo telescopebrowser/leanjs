@@ -77,6 +77,10 @@ theorem mrf_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       .num (F64.fin false 0 (-1074))]) s fun v w h' => v = .undefined ∧
       (w.objEntry FR).props.get? (.str (JSStr.ofString "pendingLanes")) =
         some (.data (.num (F64.fin false 0 (-1074))) true pe pc) ∧
+      (w.objEntry FR).props.get? (.str (JSStr.ofString "suspendedLanes")) =
+        some (.data (.num (F64.fin false 0 (-1074))) true se sc) ∧
+      (w.objEntry FR).props.get? (.str (JSStr.ofString "pingedLanes")) =
+        some (.data (.num (F64.fin false 0 (-1074))) true ge gc) ∧
       Frame (FPM FR EA XA) s w ∧ s.fuel ≤ w.fuel + 300 ∧ h' = h := by
   apply wp_callGen MRFGen.markRootFinished_eq (by decide) hlt hk (by omega) hcls hmode
     (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)

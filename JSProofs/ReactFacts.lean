@@ -1,4 +1,5 @@
 import JSProofs.Frame
+import JSProofs.Facts
 import JSProofs.Rebase
 import JSProofs.Setter
 
@@ -107,6 +108,64 @@ theorem PropHas.frame {fp : Footprint} {s w : State} {o : ObjId} {k : JSStr} {v 
     (hF : Frame fp s w) (ho : o < s.heap.size) (hk : (o, PropKey.str k) ∉ fp.props) : PropHas w o k v := by
   obtain ⟨a, e, c, hp⟩ := h
   exact ⟨a, e, c, by rw [props_frame hF ho (by simpa using hk)]; exact hp⟩
+
+theorem PropIs.setProp_ne {w : State} {o : ObjId} {k : JSStr} {v : Value} (h : PropIs w o k v) {o' : ObjId}
+    {k' : PropKey} (hne : o' ≠ o ∨ k' ≠ .str k) (p : Property) : PropIs (w.setProp o' k' p) o k v := by
+  obtain ⟨e, c, hp⟩ := h
+  refine ⟨e, c, ?_⟩
+  rw [setProp_objEntry]
+  split
+  · next hh =>
+    obtain ⟨rfl, -⟩ := hh
+    rcases hne with hne | hne
+    · exact absurd rfl hne
+    · simp only [Obj.withProps_props]; rw [PropMap.get?_insert_ne _ _ _ _ hne]; exact hp
+  · exact hp
+
+theorem PropIs.setEnv {w : State} {o : ObjId} {k : JSStr} {v : Value} (h : PropIs w o k v) (e : EnvId) (en : Env) :
+    PropIs (w.setEnv e en) o k v := by
+  simpa only [PropIs, setEnv_objEntry] using h
+
+theorem PropIs.frame {fp : Footprint} {s w : State} {o : ObjId} {k : JSStr} {v : Value} (h : PropIs s o k v)
+    (hF : Frame fp s w) (ho : o < s.heap.size) (hk : (o, PropKey.str k) ∉ fp.props) : PropIs w o k v := by
+  obtain ⟨e, c, hp⟩ := h
+  exact ⟨e, c, by rw [props_frame hF ho (by simpa using hk)]; exact hp⟩
+
+theorem PropIs.setProp_self {w : State} {o : ObjId} {k : JSStr} {v : Value} {e c : Bool} (ho : o < w.heap.size) :
+    PropIs (w.setProp o (.str k) (.data v true e c)) o k v :=
+  ⟨e, c, by rw [setProp_objEntry, if_pos ⟨rfl, ho⟩]; simp⟩
+
+/-- **What the commit leaves on the root** for the next `scheduleTaskForRootDuringMicrotask` (`ReactIdleJob`): no
+suspended or pinged lanes, no callback, priority 0. -/
+def RootOut (w : State) (R : ObjId) : Prop :=
+  PropHas w R (JSStr.ofString "suspendedLanes") (.num (F64.fin false 0 (-1074))) ∧
+  PropHas w R (JSStr.ofString "pingedLanes") (.num (F64.fin false 0 (-1074))) ∧
+  PropIs w R (JSStr.ofString "callbackNode") .null ∧
+  PropIs w R (JSStr.ofString "callbackPriority") (.num (F64.fin false 0 (-1074)))
+
+/-- The keys `RootOut` reads. -/
+def rootOutKeys : List JSStr :=
+  [JSStr.ofString "suspendedLanes", JSStr.ofString "pingedLanes", JSStr.ofString "callbackNode",
+    JSStr.ofString "callbackPriority"]
+
+theorem RootOut.frame {fp : Footprint} {s w : State} {R : ObjId} (h : RootOut s R) (hF : Frame fp s w)
+    (hR : R < s.heap.size) (hk : ∀ k ∈ rootOutKeys, (R, PropKey.str k) ∉ fp.props) : RootOut w R :=
+  ⟨h.1.frame hF hR (hk _ (by simp [rootOutKeys])), h.2.1.frame hF hR (hk _ (by simp [rootOutKeys])),
+    h.2.2.1.frame hF hR (hk _ (by simp [rootOutKeys])), h.2.2.2.frame hF hR (hk _ (by simp [rootOutKeys]))⟩
+
+theorem RootOut.lt {w : State} {R : ObjId} (h : RootOut w R) : R < w.heap.size := by
+  obtain ⟨_, _, _, hp⟩ := h.1
+  exact Logic.lt_of_props_ne_none (by rw [hp]; simp)
+
+theorem RootOut.setEnv {w : State} {R : ObjId} (h : RootOut w R) (e : EnvId) (en : Env) : RootOut (w.setEnv e en) R :=
+  ⟨h.1.setEnv e en, h.2.1.setEnv e en, h.2.2.1.setEnv e en, h.2.2.2.setEnv e en⟩
+
+theorem RootOut.setProp_ne {w : State} {R o : ObjId} (h : RootOut w R) (hne : o ≠ R) (k : PropKey) (p : Property) :
+    RootOut (w.setProp o k p) R :=
+  ⟨h.1.setProp_ne (Or.inl hne) p, h.2.1.setProp_ne (Or.inl hne) p, h.2.2.1.setProp_ne (Or.inl hne) p,
+    h.2.2.2.setProp_ne (Or.inl hne) p⟩
+
+@[simp] theorem rootOut_restore {w c : State} {R : ObjId} : RootOut (w.restore c) R ↔ RootOut w R := Iff.rfl
 
 end
 

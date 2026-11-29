@@ -1,3 +1,4 @@
+import JSProofs.ReactFacts
 import JSProofs.ReactEnsureRoot
 import JSProofs.ReactSchedTask
 import JSProofs.QueueJob

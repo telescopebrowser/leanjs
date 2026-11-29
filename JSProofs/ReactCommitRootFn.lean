@@ -109,7 +109,9 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       WP eng answer (n + 1) h1 (callImpl eng (.obj fM) .undefined #[.obj FR, .num (F64.fin false 4503599627370496 (-51)),
         .num (F64.fin false 0 (-1074)), sl, ul, srl]) w fun v w' h' =>
         Frame fpM w w' ∧ Frame ((FPC d.env FR RSI RDSI).union fpM) s w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1 ∧
-        PropHas w' FR (JSStr.ofString "pendingLanes") (.num (F64.fin false 0 (-1074))))
+        PropHas w' FR (JSStr.ofString "pendingLanes") (.num (F64.fin false 0 (-1074))) ∧
+        PropHas w' FR (JSStr.ofString "suspendedLanes") (.num (F64.fin false 0 (-1074))) ∧
+        PropHas w' FR (JSStr.ofString "pingedLanes") (.num (F64.fin false 0 (-1074))))
     (hfpM : ∀ p, p ∈ fpM.binds → p.1 ≠ d.env ∧ p.1 < s.envs.size)
     (hfpMp : ∀ p, p ∈ fpM.props → p.1 ≠ R ∧ p.1 ≠ RSI ∧ p.1 ≠ RDSI ∧ p.1 ≠ fB ∧ p.1 ≠ fME ∧ p.1 ≠ fLE ∧ p.1 ≠ fSP ∧
       (p.1 = FR → p.2 ≠ .str (JSStr.ofString "callbackNode") ∧ p.2 ≠ .str (JSStr.ofString "callbackPriority")))
@@ -147,11 +149,14 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       JSStr.ofString "pendingViewTransitionEvents", JSStr.ofString "pendingTransitionTypes"]))
     (hfpLEp : ∀ p, p ∈ fpLE.props → p.1 ≠ fSP ∧ p ≠ (FR, .str (JSStr.ofString "pendingLanes")))
     (hSPf : ∀ w h1, Frame (((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME).union fpLE) s w → Q2 w h1 →
-      PropHas w FR (JSStr.ofString "pendingLanes") (.num (F64.fin false 0 (-1074))) →
+      PropHas w FR (JSStr.ofString "pendingLanes") (.num (F64.fin false 0 (-1074))) → ReactFacts.RootOut w FR →
       BindIs w d.env (JSStr.ofString "pendingViewTransitionEvents") .null →
       BindIs w d.env (JSStr.ofString "pendingTransitionTypes") .null → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fSP) .undefined #[]) w fun v w' h' =>
         Frame ((((((FPC d.env FR RSI RDSI).union fpM).union fpB).union fpME).union fpLE).union fpSP) s w' ∧ w.fuel ≤ w'.fuel + K ∧ Q3 w' h')
+    (hfpBk : ∀ k ∈ ReactFacts.rootOutKeys, (FR, PropKey.str k) ∉ fpB.props)
+    (hfpMEk : ∀ k ∈ ReactFacts.rootOutKeys, (FR, PropKey.str k) ∉ fpME.props)
+    (hfpLEk : ∀ k ∈ ReactFacts.rootOutKeys, (FR, PropKey.str k) ∉ fpLE.props)
     (hHI : HI h) :
     WP eng answer (n + 2) h (callImpl eng (.obj fo) t #[.obj FR, .obj R, .num (F64.fin false 4503599627370496 (-51)),
       sl, ul, srl, sst]) s fun v w h' =>
@@ -184,7 +189,7 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
         (args := #[.obj FR, .obj R, .num (F64.fin false 4503599627370496 (-51)), sl, ul, srl, sst]) _ hG
     refine frame_setEnv_new ?_ (Nat.le_refl _) _
     frame_go' []
-  rintro v1 w1 h1 ⟨hF1, hFs1, hfu1, rfl, hPL1⟩
+  rintro v1 w1 h1 ⟨hF1, hFs1, hfu1, rfl, hPL1, hSL1, hGL1⟩
   have hfw1 : 4 * K + 300 ≤ w1.fuel := by simp at hfu1; omega
   have hE1 := envEntry_frame hF1 (e := s.envs.size) (by simp)
     (List.all_eq_true.mpr fun p hp => by have := (hfpM p hp).2; simp; exact Nat.ne_of_lt this)
@@ -272,6 +277,57 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     refine PropHas.setEnv ?_ _ _
     refine PropHas.setEnv ?_ _ _
     exact hPL1
+  -- (what the commit leaves on the root: the lanes `markRootFinished` cleared, the callback it reset)
+  have hRO2 : ReactFacts.RootOut w2 FR := by
+    refine ReactFacts.RootOut.frame ?_ hF2 (by simpa using hlt1 FR hFR) hfpBk
+    refine ⟨?sl, ?gl, ?cn, ?cp⟩
+    case sl =>
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inl dDF) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inl dTF) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inr (by decide)) _
+      refine PropHas.setProp_ne ?_ (Or.inr (by decide)) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      exact hSL1
+    case gl =>
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inl dDF) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inl dTF) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setProp_ne ?_ (Or.inr (by decide)) _
+      refine PropHas.setProp_ne ?_ (Or.inr (by decide)) _
+      refine PropHas.setEnv ?_ _ _
+      refine PropHas.setEnv ?_ _ _
+      exact hGL1
+    case cn =>
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_ne ?_ (Or.inl dDF) _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_ne ?_ (Or.inl dTF) _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_ne ?_ (Or.inr (by decide)) _
+      refine ReactFacts.PropIs.setProp_self ?_
+      simpa using hlt1 FR hFR
+    case cp =>
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_ne ?_ (Or.inl dDF) _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_ne ?_ (Or.inl dTF) _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setEnv ?_ _ _
+      refine ReactFacts.PropIs.setProp_self ?_
+      simpa using hlt1 FR hFR
   have b1 := hbw2 _ (hnB (JSStr.ofString "executionContext") (by simp))
   have b2 := hbw2 _ (hnB (JSStr.ofString "pendingEffectsStatus") (by simp))
   have b3 := hbw2 _ (hnB (JSStr.ofString "shouldStartViewTransition") (by simp))
@@ -384,6 +440,14 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     refine PropHas.setEnv ?_ _ _
     exact hPL2
   have hPL4 := PropHas.frame hPL3 hF4 (hlt3 FR hFR) (fun hm => (hfpLEp _ hm).2 rfl)
+  have hRO3 : ReactFacts.RootOut w3 FR := by
+    refine ReactFacts.RootOut.frame ?_ hF3 (by simpa using hlt2 FR hFR) hfpMEk
+    refine ReactFacts.RootOut.setEnv ?_ _ _
+    refine ReactFacts.RootOut.setProp_ne ?_ dTF _ _
+    refine ReactFacts.RootOut.setProp_ne ?_ dDF _ _
+    refine ReactFacts.RootOut.setEnv ?_ _ _
+    exact hRO2
+  have hRO4 := ReactFacts.RootOut.frame hRO3 hF4 (hlt3 FR hFR) hfpLEk
   have hVT3 : ∀ x, x = JSStr.ofString "pendingViewTransitionEvents" ∨ x = JSStr.ofString "pendingTransitionTypes" →
       BindIs w2 d.env x .null → BindIs w3 d.env x .null := by
     intro x hx hb
@@ -407,7 +471,7 @@ theorem cmr_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   obtain ⟨dSP, hSPk⟩ := hSPc
   have hfw4 : K + 50 ≤ w4.fuel := by omega
   js_until [] [hfw4, hGd4, hE4, hd4, c2, c3, b8, hS4, hSP4, hlt4 fSP hSPo, hSPk, hGd3, hE3, hd3, c1, c2, b7, b8, hS3, hLE3, hlt3 fLE hLEo, hLEk, Std.HashMap.getElem?_modify, gLE, gLEv, gSP, gSPv, hfw2, hE2, hd2, b1, b2, b3, b4, b5, b6, hS2, hGd2, hT2.1, hT2.2, hD2.1, hD2.2, hME2, hlt2 RSI hRSI, hlt2 RDSI hRDSI, hlt2 fME hMEo, Std.HashMap.getElem?_modify, gS, gSm, gSv, gME, gMEv, hfw1, hE1, hEd1, hS1, hGd1, hR1, hT1, hD1, hB1, hFRk1, hFRn1, hFRp1, hlt1 R hR, hlt1 FR hFR, hlt1 RSI hRSI, hlt1 RDSI hRDSI, hlt1 fB hBo, gVE, gVEm, gVEv, gTT, gTTm, gTTv, gSV, gSVm, gSVv, gT, gTv, gD, gDv, gE, gEv, gEm, gB, gBv, hRs, hRf, hrs, hrf, hrs2, hFRk, hRSIk, hRSIt, hRDSIk, hRDSIp, dRF, Ne.symm dRF, dTD, Ne.symm dTD, dTF, Ne.symm dTF, dDF, Ne.symm dDF, dTR, Ne.symm dTR, dDR, Ne.symm dDR, hBk, e1, e1', e4, hG, hGe, gRL, gRLm, gRLv, gCU, gCUv, gM, gMv, hMo, hMk, hR, hRk, hRl, hRc, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
-  refine ⟨by js_norm [CallableC, hSP4, hSPk, hlt4 fSP hSPo], wp_mono (hSPf _ _ hFs4 hQ2 hPL4 hVE4 hTT4 (by omega)) ?_⟩
+  refine ⟨by js_norm [CallableC, hSP4, hSPk, hlt4 fSP hSPo], wp_mono (hSPf _ _ hFs4 hQ2 hPL4 hRO4 hVE4 hTT4 (by omega)) ?_⟩
   rintro v5 w5 h5 ⟨hFs5, hfu5, hQ3⟩
   js_until [] []
   refine ⟨by simp [bodyState, entryState] at hfu1 hfu2 hfu3 hfu4 hfu5 ⊢; omega, ⟨w5, hQ3, frame_restore (frame_refl _ _) s⟩, frame_restore hFs5 s⟩
