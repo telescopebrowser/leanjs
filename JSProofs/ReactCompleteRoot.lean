@@ -130,7 +130,17 @@ theorem root_spec {n : Nat} {h : σ} {fW : ObjId} {dW : FuncData} {tW : Value} {
         (numberBinOp .bitOr (numberBinOp .bitOr (F64.fin false 0 (-1074)) c) f))) true se sc) ∧
       (w.objEntry R).props.get? (.str "childLanes") = some (.data (.num (numberBinOp .bitOr (F64.fin false 0 (-1074))
         (numberBinOp .bitOr a b))) true le lc) ∧
-      (w.objEntry C).props.get? (.str "return") = some (.data (.obj R) true rwe rwc) := by
+      (w.objEntry C).props.get? (.str "return") = some (.data (.obj R) true rwe rwc) ∧
+      -- (the context stack as the pops leave it: the value stack's slots emptied, the cursors restored)
+      (∃ a b, (w.objEntry VS).props.get? (.str "0") = some (.data .null true a b)) ∧
+      (∃ a b, (w.objEntry VS).props.get? (.str "1") = some (.data .null true a b)) ∧
+      (∃ a b, (w.objEntry VS).props.get? (.str "2") = some (.data .null true a b)) ∧
+      (∃ a b, (w.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b)) ∧
+      (∃ a b, (w.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b)) ∧
+      (∃ a b, (w.objEntry Cx).props.get? (.str "_currentValue") = some (.data vu true a b)) ∧
+      (∃ a b, (w.objEntry CS).props.get? (.str "current") = some (.data o2 true a b)) ∧
+      (∃ a b, (w.objEntry CF).props.get? (.str "current") = some (.data o1 true a b)) ∧
+      (∃ a b, (w.objEntry RI).props.get? (.str "current") = some (.data o0 true a b)) := by
   apply wp_callGen CWGen.completeWork_eq (by decide) hW hWk (by omega) hWcls hWmode
     (by rw [hWcode]; rfl) (by rw [hWcode]; rfl) (ReactCompleteButton.simpleW dW hWcode) (by rw [hWcode]; rfl)
     (by rw [hWcode]; rfl)
@@ -289,6 +299,28 @@ theorem root_spec {n : Nat} {h : σ} {fW : ObjId} {dW : FuncData} {tW : Value} {
     (by rw [hC3]; exact hCcl) (by rw [hC3]; exact hCs) (by rw [hC3]; exact hCf) (by rw [hC3]; exact hCr)
     (by rw [hC3]; exact hCsb)) ?_
   intro v4 w4 h4 ⟨hv4, hF4, hfu4, hh4, hr4, hRs4, hRl4, hCr4⟩
+  have PV0 : ∃ a b, (w4.objEntry VS).props.get? (.str "0") = some (.data .null true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hVS z3) (by simp)]; exact hW0⟩
+  have PV1 : ∃ a b, (w4.objEntry VS).props.get? (.str "1") = some (.data .null true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hVS z3) (by simp)]; exact hW1⟩
+  have PV2 : ∃ a b, (w4.objEntry VS).props.get? (.str "2") = some (.data .null true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hVS z3) (by simp)]; exact hW2⟩
+  have PCS : ∃ a b, (w4.objEntry CS).props.get? (.str "current") = some (.data o2 true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCS z3) (by simp)]; exact hW3⟩
+  have PCF : ∃ a b, (w4.objEntry CF).props.get? (.str "current") = some (.data o1 true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCF z3) (by simp)]; exact hW4⟩
+  have PRI : ∃ a b, (w4.objEntry RI).props.get? (.str "current") = some (.data o0 true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hRI z3) (by simp)]; exact hW5⟩
+  have PV3 : ∃ a b, (w4.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hVS z3) (by simp [n3]), props_frame hF3 (Nat.lt_of_lt_of_le hVS z2)
+      (by simp [ReactRootPops.fpHC, n3])]; exact hS2⟩
+  have PCu : ∃ a b, (w4.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCu z3) (by simp), props_frame hF3 (Nat.lt_of_lt_of_le hCu z2)
+      (by simp [ReactRootPops.fpHC, dU1, dU2, dU3])]; exact hC2⟩
+  have PCx : ∃ a b, (w4.objEntry Cx).props.get? (.str "_currentValue") = some (.data vu true a b) :=
+    ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCx z3) (by simp), props_frame hF3 (Nat.lt_of_lt_of_le hCx z2)
+      (by simp [ReactRootPops.fpHC])]; exact hX2⟩
+
   subst hv4 hh4
   have gK4 := (envEntry_frame hF4 (e := s.envs.size) (Nat.lt_of_lt_of_le hK2 E3) (by simp)).trans gK3
   have gB4 := (envEntry_frame hF4 (e := w1.envs.size) (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) E3) (by simp)).trans gB3

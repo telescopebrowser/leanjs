@@ -240,7 +240,9 @@ def carryReport (n : Name) (distinct : Bool) : TermElabM Unit := do
               if c == c' && o == o' then
                 if ← sameKey k k' then hit := true; break
             if hit then restated := restated.insert t (restated.getD t 0 + 1)
-            else missing := missing.insert t (missing.getD t 0 + 1)
+            else
+              let t2 := s!"{t} @ {← ppExpr o}"
+              missing := missing.insert t2 (missing.getD t2 0 + 1)
         let nR := restated.fold (fun a _ v => a + v) 0
         let nM := missing.fold (fun a _ v => a + v) 0
         logInfo m!"POST: {endFacts.size} facts at the end from {nLists} of the conclusion's {factLists.size} lists; written start facts restated {nR}, not {nM}"
