@@ -156,6 +156,81 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t tm : Value} 
   all_goals (try apply And.intro)
   all_goals first | rfl | omega | (simp only [fp]; frame_go' [*, hne, Ne.symm hne, hG1, hRA, Ne.symm hRA])
 
+/-- What it writes with nothing pending: the root's callback priority and node. -/
+def fpIdle (R : ObjId) : Footprint :=
+  ⟨[], [(R, .str "callbackNode"), (R, .str "callbackPriority")], false⟩
+
+@[simp] theorem fpIdle_jobs (R : ObjId) : (fpIdle R).jobs = false := rfl
+@[simp] theorem fpIdle_binds (R : ObjId) : (fpIdle R).binds = [] := rfl
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 10000 in
+/-- **`scheduleTaskForRootDuringMicrotask(root, t)` with nothing pending** (the microtask the commit queues): no lane
+to expire (the loop runs zero times), `getNextLanes` gives 0, the root's callback (none) cleared, its priority 0;
+returns 0. -/
+theorem idle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t tm : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId}
+    {bdW bdL bdG : Binding} {R A fG : ObjId} {dG : FuncData}
+    {wl : F64} {cp : Value}
+    {sw se sc pw pe pc xw xe xc lw le lc cw ce cc tw te tc ne nc qe qc : Bool}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 100 ≤ s.fuel)
+    (hcode : d.code = STRGen.scheduleTaskForRootDuringMicrotask_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGW : bG[JSStr.ofString "workInProgressRoot"]? = some bdW) (hGWv : bdW.value = some .null)
+    (hGL : bG[JSStr.ofString "workInProgressRootRenderLanes"]? = some bdL) (hGLv : bdL.value = some (.num wl))
+    (hGG : bG[JSStr.ofString "getNextLanes"]? = some bdG) (hGGv : bdG.value = some (.obj fG))
+    (hGo : fG < s.heap.size) (hGk : (s.objEntry fG).kind = .func dG)
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRG : R ≠ fG)
+    (hRs : (s.objEntry R).props.get? (.str "suspendedLanes") = some (.data (.num (F64.fin false 0 (-1074))) sw se sc))
+    (hRi : (s.objEntry R).props.get? (.str "pingedLanes") = some (.data (.num (F64.fin false 0 (-1074))) pw pe pc))
+    (hRx : (s.objEntry R).props.get? (.str "expirationTimes") = some (.data (.obj A) xw xe xc))
+    (hRp : (s.objEntry R).props.get? (.str "pendingLanes") = some (.data (.num (F64.fin false 0 (-1074))) lw le lc))
+    (hRc : (s.objEntry R).props.get? (.str "cancelPendingCommit") = some (.data .null cw ce cc))
+    (hRt : (s.objEntry R).props.get? (.str "timeoutHandle") =
+      some (.data (.num (F64.fin false 4503599627370496 (-52)).neg) tw te tc))
+    (hRn : (s.objEntry R).props.get? (.str "callbackNode") = some (.data .null true ne nc))
+    (hRq : (s.objEntry R).props.get? (.str "callbackPriority") = some (.data cp true qe qc))
+    (hNext : Reads eng answer n fG #[.obj R, .num (F64.fin false 0 (-1074)), .bool false]
+      (.num (F64.fin false 0 (-1074))) s (fpIdle R) 20) :
+    WP eng answer (n + 1) h (callImpl eng (.obj fo) t #[.obj R, tm]) s fun v w h' =>
+      v = .num (F64.fin false 0 (-1074)) ∧ Frame (fpIdle R) s w ∧ s.fuel ≤ w.fuel + 60 ∧ h' = h ∧
+      (w.objEntry R).props.get? (.str "callbackPriority") = some (.data (.num (F64.fin false 0 (-1074))) true qe qc) ∧
+      (w.objEntry R).props.get? (.str "callbackNode") = some (.data .null true ne nc) := by
+  replace hNext := ReactDSSI.Hold.mk hNext
+  apply wp_callGen STRGen.scheduleTaskForRootDuringMicrotask_eq (by decide) hlt hk (by omega) hcls hmode
+    (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
+  have hpn : d.code.info.fdi.paramNames = #[JSStr.ofString "root", JSStr.ofString "currentTime"] := by
+    rw [hcode]; rfl
+  have hv : d.code.info.fdi.varNames = #[JSStr.ofString "suspendedLanes", JSStr.ofString "pingedLanes",
+      JSStr.ofString "expirationTimes", JSStr.ofString "lanes", JSStr.ofString "index$5", JSStr.ofString "lane",
+      JSStr.ofString "expirationTime"] := by rw [hcode]; rfl
+  have hl : FDI.lexDecls d = #[] := by
+    simp [FDI.lexDecls, hcode, STRGen.scheduleTaskForRootDuringMicrotask_func, Func.info]
+  have ha : d.code.isAsync = false := by rw [hcode]; rfl
+  have hne : s.envs.size ≠ d.env := Nat.ne_of_gt hG
+  have hG1 : d.env < s.envs.size + 1 := Nat.lt_succ_of_lt hG
+  clear hcode
+  simp only [STRGen.scheduleTaskForRootDuringMicrotask]
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGW, hGWv, hGL, hGLv, hGG, hGGv, hGo, hGk, hR, hRk, hRG,
+    hRs, hRi, hRx, hRp, hRc, hRt, hRn, hRq, FDI.fdiCtx, Sem.inner]
+  -- (`getNextLanes(root, 0, false)`)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((ReactDSSI.Hold.get hNext) _ h ?fr1 ?fu1) ?post1
+  case fr1 => simp only [fpIdle]; frame_go' [*, hne, Ne.symm hne, hG1]
+  case fu1 => js_side
+  case post1 =>
+  intro r w1 h1 ⟨hr, hF1, hfu1, hh1⟩
+  subst hr hh1
+  try simp only [js_simp] at hfu1
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGW, hGWv, hGL, hGLv, hGG, hGGv, hGo, hGk, hR, hRk, hRG,
+    hRs, hRi, hRx, hRp, hRc, hRt, hRn, hRq, envEntry_frame0 hF1, objEntry_frame0 hF1, heap_frame hF1, envs_frame hF1,
+    FDI.fdiCtx, Sem.inner]
+  all_goals (try apply And.intro)
+  all_goals (try apply And.intro)
+  all_goals (try apply And.intro)
+  all_goals first | rfl | omega | (simp only [fpIdle]; frame_go' [*, hne, Ne.symm hne, hG1])
+
 end
 
 end ReactSchedTaskRoot

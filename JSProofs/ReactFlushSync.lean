@@ -215,6 +215,39 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   all_goals (try apply And.intro)
   all_goals first | rfl | omega | exact hHI3 | (refine ⟨w3, _, hP3, ?_⟩; simp only [fpW]; frame_go' [*, hne, Ne.symm hne, envEntry_frame0 hF4, objEntry_frame0 hF4, heap_frame hF4, envs_frame hF4]) | frame_go' [*, hne, Ne.symm hne, hG1, fpA, envEntry_frame0 hF4, objEntry_frame0 hF4, heap_frame hF4, envs_frame hF4]
 
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 10000 in
+/-- **`flushSyncWorkAcrossRoots_impl(…)` with nothing to flush** (`mightHavePendingSyncWork` false, as the microtask the
+commit queues leaves it): the guard fails, nothing is written. -/
+theorem idle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t a b : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdM : Binding} {fl : Bool}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 30 ≤ s.fuel)
+    (hcode : d.code = FSWGen.flushSyncWorkAcrossRoots_impl_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGI : bG[JSStr.ofString "isFlushingWork"]? = some bdI) (hGIv : bdI.value = some (.bool fl))
+    (hGM : bG[JSStr.ofString "mightHavePendingSyncWork"]? = some bdM) (hGMv : bdM.value = some (.bool false)) :
+    WP eng answer (n + 1) h (callImpl eng (.obj fo) t #[a, b]) s fun v w h' =>
+      v = .undefined ∧ Frame {} s w ∧ s.fuel ≤ w.fuel + 30 ∧ h' = h := by
+  apply wp_callGen FSWGen.flushSyncWorkAcrossRoots_impl_eq (by decide) hlt hk (by omega) hcls hmode
+    (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
+  have hpn : d.code.info.fdi.paramNames = #[JSStr.ofString "syncTransitionLanes", JSStr.ofString "onlyLegacy"] := by
+    rw [hcode]; rfl
+  have hv : d.code.info.fdi.varNames = #[JSStr.ofString "didPerformSomeWork", JSStr.ofString "root$190",
+      JSStr.ofString "pendingLanes", JSStr.ofString "JSCompiler_inline_result", JSStr.ofString "suspendedLanes",
+      JSStr.ofString "pingedLanes"] := by rw [hcode]; rfl
+  have hl : FDI.lexDecls d = #[] := by
+    simp [FDI.lexDecls, hcode, FSWGen.flushSyncWorkAcrossRoots_impl_func, Func.info]
+  have ha : d.code.isAsync = false := by rw [hcode]; rfl
+  have hne : s.envs.size ≠ d.env := Nat.ne_of_gt hG
+  have hG1 : d.env < s.envs.size + 1 := Nat.lt_succ_of_lt hG
+  clear hcode
+  simp only [FSWGen.flushSyncWorkAcrossRoots_impl]
+  cases fl <;>
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGI, hGIv, hGM, hGMv, FDI.fdiCtx, Sem.inner] <;>
+  (all_goals (try apply And.intro)) <;> (all_goals (try apply And.intro)) <;>
+  (all_goals first | rfl | omega | frame_go' [*, hne, Ne.symm hne, hG1])
+
 end
 
 end ReactFlushSync

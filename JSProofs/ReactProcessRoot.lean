@@ -1,5 +1,6 @@
 import JSProofs.ReactDSSI
 import JSProofs.PRSGen
+import JSProofs.ReactSchedTaskRoot
 
 /-!
 # React's `processRootScheduleInMicrotask` for a click's root (zippy docs/react-proofs.md)
@@ -173,6 +174,160 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     case m2 => simp [hGMm]
     case d2 => simp [hGDm]
     case d3 => rfl
+  case fuF => js_side
+  case post3 =>
+  intro b w3 h3 ⟨hF3, hfu3, hQ, hHI3⟩
+  try simp only [js_simp] at hfu3
+  have hE3 := envEntry_frame hF3 (e := s.envs.size) (by simp only [js_simp]; first | exact hE2s | omega) hfpFE
+  have hE3s : s.envs.size < w3.envs.size := envs_frame hF3 (by simp only [js_simp]; first | exact hE2s | omega)
+  obtain ⟨bW3, hW3, hW3x⟩ := declLike_frame hF3 (e := d.env) (o := oG)
+    (by simp only [js_simp]; first | exact hG2s | omega) (by js_norm [*]; rfl)
+  have hW3C := hW3x _ hfpFC
+  have hG3s : d.env < w3.envs.size := envs_frame hF3 (by simp only [js_simp]; first | exact hG2s | omega)
+  have hd3 : depth ≤ w3.fuel := by simp only [depth]; omega
+  js [hE3, hE3s, hW3, hW3C, hWC, hGC, hGCv, hE2, hW, hd3, hG3s, FDI.fdiCtx, Sem.inner, hQ, hHI3]
+
+
+set_option maxHeartbeats 4000000 in
+/-- **`processRootScheduleInMicrotask()` with nothing pending** (the microtask the commit queues): the time is read, the
+root's task gives no lanes (`scheduleTaskForRootDuringMicrotask`'s `idle_spec`), so the root leaves the schedule
+(`root.next`, `firstScheduledRoot`, `lastScheduledRoot` null), and `flushSyncWorkAcrossRoots_impl(0, false)` runs with
+`mightHavePendingSyncWork` false (its `idle_spec`). The callees are hypotheses here. -/
+theorem idle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId}
+    {bdM bdD bdC bdF bdS bdN bdT bdP bdL : Binding} {R fN fT fL : ObjId} {dN dT dL : FuncData}
+    {re rc : Bool} {fpF : Footprint} {kF : Nat} {Q : State → σ → Prop}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : kF + 300 ≤ s.fuel)
+    (hcode : d.code = PRSGen.processRootScheduleInMicrotask_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGM : bG[JSStr.ofString "mightHavePendingSyncWork"]? = some bdM) (hGMm : bdM.mutable = true)
+    (hGMv : bdM.value.isSome = true)
+    (hGD : bG[JSStr.ofString "didScheduleMicrotask"]? = some bdD) (hGDm : bdD.mutable = true)
+    (hGDv : bdD.value.isSome = true)
+    (hGC : bG[JSStr.ofString "currentEventTransitionLane"]? = some bdC)
+    (hGCv : bdC.value = some (.num (F64.fin false 0 (-1074))))
+    (hGF : bG[JSStr.ofString "firstScheduledRoot"]? = some bdF) (hGFv : bdF.value = some (.obj R))
+    (hGFm : bdF.mutable = true)
+    (hGS : bG[JSStr.ofString "lastScheduledRoot"]? = some bdS) (hGSm : bdS.mutable = true)
+    (hGSv : bdS.value.isSome = true)
+    (hGN : bG[JSStr.ofString "now"]? = some bdN) (hGNv : bdN.value = some (.obj fN))
+    (hGT : bG[JSStr.ofString "scheduleTaskForRootDuringMicrotask"]? = some bdT) (hGTv : bdT.value = some (.obj fT))
+    (hGP : bG[JSStr.ofString "pendingEffectsStatus"]? = some bdP)
+    (hGPv : bdP.value = some (.num (F64.fin false 0 (-1074))))
+    (hGL : bG[JSStr.ofString "flushSyncWorkAcrossRoots_impl"]? = some bdL) (hGLv : bdL.value = some (.obj fL))
+    (hNo : fN < s.heap.size) (hNk : (s.objEntry fN).kind = .func dN)
+    (hTo : fT < s.heap.size) (hTk : (s.objEntry fT).kind = .func dT)
+    (hLo : fL < s.heap.size) (hLk : (s.objEntry fL).kind = .func dL)
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRL : R ≠ fL)
+    (hRn : (s.objEntry R).props.get? (.str "next") = some (.data .null true re rc))
+    -- (`now()`: reads the time, writes nothing)
+    (hNow : ∀ w h1, Frame (fpA d.env) s w → HI h1 → s.fuel ≤ w.fuel + 10 →
+      WP eng answer n h1 (callImpl eng (.obj fN) .undefined #[]) w fun r w' h' =>
+        (∃ tv, r = .num tv) ∧ Frame {} w w' ∧ w.fuel ≤ w'.fuel + 10 ∧ HI h')
+    -- (`scheduleTaskForRootDuringMicrotask(root, currentTime)`: nothing pending, 0)
+    (hTask : ∀ w h1 tv, Frame (fpA d.env) s w → HI h1 → s.fuel ≤ w.fuel + 30 →
+      WP eng answer n h1 (callImpl eng (.obj fT) .undefined #[.obj R, .num tv]) w fun v w' h' =>
+        v = .num (F64.fin false 0 (-1074)) ∧ Frame (ReactSchedTaskRoot.fpIdle R) w w' ∧ w.fuel ≤ w'.fuel + 60 ∧ HI h')
+    -- (`flushSyncWorkAcrossRoots_impl(0, false)`, the root out of the schedule, no sync work)
+    (hFlush : ∀ w h1, HI h1 →
+      Frame ⟨[(d.env, "mightHavePendingSyncWork"), (d.env, "didScheduleMicrotask"), (d.env, "firstScheduledRoot"),
+        (d.env, "lastScheduledRoot")], [(R, .str "next"), (R, .str "callbackNode"), (R, .str "callbackPriority")],
+        false⟩ s w →
+      (∃ bm, Scope.declLike? (w.envEntry d.env) = some (bm, oG) ∧
+        (bm[JSStr.ofString "mightHavePendingSyncWork"]?.bind (·.value)) = some (.bool false) ∧
+        (bm[JSStr.ofString "firstScheduledRoot"]?.bind (·.value)) = some .null ∧
+        (bm[JSStr.ofString "lastScheduledRoot"]?.bind (·.value)) = some .null) →
+      s.fuel ≤ w.fuel + 120 →
+      WP eng answer n h1 (callImpl eng (.obj fL) .undefined #[.num (F64.fin false 0 (-1074)), .bool false]) w
+        fun _ w' h' => Frame fpF w w' ∧ w.fuel ≤ w'.fuel + kF ∧ Q (w'.restore s) h' ∧ HI h')
+    (hfpFE : fpF.binds.all (fun q => q.1 != s.envs.size) = true)
+    (hfpFC : (d.env, JSStr.ofString "currentEventTransitionLane") ∉ fpF.binds) (hHI : HI h) :
+    WP eng answer (n + 1) h (callImpl eng (.obj fo) t #[]) s fun v w h' => v = .undefined ∧ Q w h' ∧ HI h' := by
+  replace hNow := ReactDSSI.Hold.mk hNow
+  replace hTask := ReactDSSI.Hold.mk hTask
+  replace hFlush := ReactDSSI.Hold.mk hFlush
+  apply wp_callGen PRSGen.processRootScheduleInMicrotask_eq (by decide) hlt hk (by omega) hcls hmode
+    (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
+  have hpn : d.code.info.fdi.paramNames = #[] := by rw [hcode]; rfl
+  have hv : d.code.info.fdi.varNames = #[JSStr.ofString "syncTransitionLanes", JSStr.ofString "currentTime",
+      JSStr.ofString "prev", JSStr.ofString "root", JSStr.ofString "next", JSStr.ofString "nextLanes"] := by
+    rw [hcode]; rfl
+  have hl : FDI.lexDecls d = #[] := by
+    simp [FDI.lexDecls, hcode, PRSGen.processRootScheduleInMicrotask_func, Func.info]
+  have ha : d.code.isAsync = false := by rw [hcode]; rfl
+  have hne : s.envs.size ≠ d.env := Nat.ne_of_gt hG
+  have hG1 : d.env < s.envs.size + 1 := Nat.lt_succ_of_lt hG
+  clear hcode
+  simp only [PRSGen.processRootScheduleInMicrotask]
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGM, hGMm, hGMv, hGD, hGDm, hGDv, hGC, hGCv, hGF, hGFv, hGN,
+    hGNv, hNo, hNk, FDI.fdiCtx, Sem.inner]
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((ReactDSSI.Hold.get hNow) _ h ?fr hHI ?fu) ?post1
+  case fr => simp only [fpA]; frame_go' [*, hne, Ne.symm hne, hG1]
+  case fu => js_side
+  case post1 =>
+  intro tmv w1 h1 ⟨⟨tm, htm⟩, hF1, hfu1, hHI1⟩
+  subst htm
+  have hE1 := envEntry_frame0 hF1 (e := s.envs.size) (by simp)
+  have hG1e := envEntry_frame0 hF1 (e := d.env) (by simp; omega)
+  have hE1s : s.envs.size < w1.envs.size := envs_frame hF1 (by simp)
+  have hG1s : d.env < w1.envs.size := envs_frame hF1 (by simp; omega)
+  have hR1 := objEntry_frame0 hF1 (o := R) (by simpa using hR)
+  have hT1 := objEntry_frame0 hF1 (o := fT) (by simpa using hTo)
+  have hR1s : R < w1.heap.size := heap_frame hF1 (by simpa using hR)
+  have hT1s : fT < w1.heap.size := heap_frame hF1 (by simpa using hTo)
+  try simp only [js_simp] at hfu1
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGM, hGMm, hGMv, hGD, hGDm, hGDv, hGC, hGCv, hGF, hGFv,
+    hGT, hGTv, hE1, hG1e, hE1s, hG1s, hR1, hT1, hR1s, hT1s, hR, hRk, hRn, hTo, hTk, FDI.fdiCtx, Sem.inner]
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((ReactDSSI.Hold.get hTask) _ h1 tm ?fr2 hHI1 ?fu2) ?post2
+  case fr2 => simp only [fpA]; frame_go' [*, hne, Ne.symm hne, hG1]
+  case fu2 => js_side
+  case post2 =>
+  intro v w2 h2 ⟨hv2, hF2, hfu2, hHI2⟩
+  subst hv2
+  have hE2 := envEntry_frame hF2 (e := s.envs.size) (by simp only [js_simp]; first | exact hE1s | omega)
+    (by simp [ReactSchedTaskRoot.fpIdle])
+  have hE2s : s.envs.size < w2.envs.size := envs_frame hF2 (by simp only [js_simp]; first | exact hE1s | omega)
+  have hG2s : d.env < w2.envs.size := envs_frame hF2 (by simp only [js_simp]; first | exact hG1s | omega)
+  obtain ⟨bW, hW, hWx⟩ := declLike_frame hF2 (e := d.env) (o := oG)
+    (by simp only [js_simp]; first | exact hG1s | omega) (by js_norm [*]; rfl)
+  have hWM := hWx (JSStr.ofString "mightHavePendingSyncWork") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hWF := hWx (JSStr.ofString "firstScheduledRoot") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hWS := hWx (JSStr.ofString "lastScheduledRoot") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hWP := hWx (JSStr.ofString "pendingEffectsStatus") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hWL := hWx (JSStr.ofString "flushSyncWorkAcrossRoots_impl") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hWC := hWx (JSStr.ofString "currentEventTransitionLane") (by simp [ReactSchedTaskRoot.fpIdle])
+  have hR2s : R < w2.heap.size := heap_frame hF2 (by simp only [js_simp]; exact hR1s)
+  have hR2k : (w2.objEntry R).kind.isPlain = true := by
+    rw [kind_frame hF2 (by simp only [js_simp]; exact hR1s)]
+    simp only [js_simp]
+    rw [objEntry_frame0 hF1 (by simpa using hR)]
+    simpa using hRk
+  have hR2n : (w2.objEntry R).props.get? (.str "next") = some (.data .null true re rc) := by
+    rw [props_frame hF2 (by simp only [js_simp]; exact hR1s) (by simp [ReactSchedTaskRoot.fpIdle])]
+    simp only [js_simp]
+    rw [objEntry_frame0 hF1 (by simpa using hR)]
+    simpa using hRn
+  have hL1 : fL < w1.heap.size := heap_frame hF1 (by simpa using hLo)
+  have hL2 : fL < w2.heap.size := heap_frame hF2 (by simp only [js_simp]; exact hL1)
+  have hLk2 : (w2.objEntry fL).kind = .func dL := by
+    rw [kind_frame hF2 (by simp only [js_simp]; exact hL1)]
+    simp only [js_simp]
+    rw [objEntry_frame0 hF1 (by simpa using hLo)]
+    simpa using hLk
+  try simp only [js_simp] at hfu2
+  js [hE2, hE2s, hG2s, hW, hWM, hWF, hWS, hWP, hWL, hWC, hGM, hGF, hGS, hGP, hGL, hGC, hGMm, hGMv, hGFm, hGSm, hGSv,
+    hGPv, hGLv, hGCv, hL2, hLk2, hR2s, hR2k, hR2n, hRL, Ne.symm hRL, hne, Ne.symm hne, FDI.fdiCtx, Sem.inner]
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((ReactDSSI.Hold.get hFlush) _ h2 hHI2 ?frF ?mF ?fuF) ?post3
+  case frF =>
+    frame_go' [*, hne, Ne.symm hne, hG1, ReactSchedTaskRoot.fpIdle]
+  case mF =>
+    refine ⟨_, by js_norm [*]; rfl, ?_, ?_, ?_⟩ <;>
+      simp only [Std.HashMap.getElem?_modify, js_simp, hWM, hWF, hWS, hGM, hGF, hGS,
+] <;> rfl
   case fuF => js_side
   case post3 =>
   intro b w3 h3 ⟨hF3, hfu3, hQ, hHI3⟩
