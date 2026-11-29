@@ -56,7 +56,7 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, hPC, hst2, hec2, hT2, hp2, hcur2⟩
   | hLEf => ReactFlushLayout.fle_comp (R := R) (RSI := RSI) (RDSI := RDSI) (tv := tv) (pv := pv) with u_d.env = d.env by
       have he := hob.get.2
-      rintro v w' h' ⟨-, hfu, hF, rfl, hst3, hT3, hP3⟩
+      rintro v w' h' ⟨-, hfu, hF, rfl, hst3, -, hT3, hP3⟩
       rw [he] at hF hst3
       -- (`root.current` through the layout pass, which writes `T` and `p` only)
       have hQ1 := ‹(∃ w0 : State, _) ∧ _›

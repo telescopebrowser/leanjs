@@ -62,6 +62,7 @@ theorem fle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     WP eng answer (n + 2) h (callImpl eng (.obj fo) t #[]) s fun v w h' =>
       v = .undefined ∧ s.fuel ≤ w.fuel + KC + 300 ∧ Frame (FPL d.env RSI RDSI) s w ∧ h' = h ∧
       BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 6755399441055744 (-51))) ∧
+      BindIs w d.env (JSStr.ofString "executionContext") (.num ec) ∧
       -- (the transition and the update priority restored as they were before the pass)
       PropIs w RSI (JSStr.ofString "T") tv ∧ PropIs w RDSI (JSStr.ofString "p") pv := by
   apply wp_callGen FLEGen.flushLayoutEffects_eq (by decide) hlt hk (by omega) hcls hmode
@@ -115,7 +116,12 @@ theorem fle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   have hTl1 : RSI < w1.heap.size := Nat.lt_of_lt_of_le (by simpa using hRSI) hF1.heap_le
   have hDl1 : RDSI < w1.heap.size := Nat.lt_of_lt_of_le (by simpa using hRDSI) hF1.heap_le
   js_until [] [hfw1, hE1, hEd1, hS1, hGd1, hT1, hD1, hTl1, hDl1, e1, e1', e2, e2', e4, e5, hG, hGe, hGS, hGSv, hGSm, hGR, hGRv, hGF, hGFv, hGT, hGTv, hGD, hGDv, hGE, hGEv, hGEm, hGC, hGCv, hR, hRk, hRf, hRs, hRa, hsf, hRSI, hRSIk, hRSIt, hRDSI, hRDSIk, hRDSIp, hCo, dTD, Ne.symm dTD, dTR, Ne.symm dTR, dDR, Ne.symm dDR, dTC, Ne.symm dTC, dDC, Ne.symm dDC, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
-  refine ⟨by omega, ?_, ?st, ?pT, ?pP⟩
+  refine ⟨by omega, ?_, ?st, ?ec, ?pT, ?pP⟩
+  case ec =>
+    unfold BindIs
+    rw [restore_envEntry, setEnv_envEntry_self _ _ _ (by simp; omega)]
+    simp only [declLike_withBindings', hGe, Option.map]
+    simp [Std.HashMap.getElem?_modify, hGE, hGEm, hGEv]
   case pT =>
     refine ⟨te, tc, ?_⟩
     simp only [restore_objEntry, setEnv_objEntry, setProp_objEntry]

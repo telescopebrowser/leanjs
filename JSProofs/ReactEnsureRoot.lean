@@ -50,7 +50,8 @@ def Scheduled (w : State) (e : EnvId) (oG : Option EnvId) (R : ObjId) : Prop :=
     (bW[JSStr.ofString "lastScheduledRoot"]?.bind (·.value)) = some (.obj R) ∧
     (bW[JSStr.ofString "mightHavePendingSyncWork"]?.bind (·.value)) = some (.bool true) ∧
     (bW[JSStr.ofString "didScheduleMicrotask"]?.bind (·.value)) = some (.bool true) ∧
-    ∃ bd, bW[JSStr.ofString "mightHavePendingSyncWork"]? = some bd ∧ bd.mutable = true
+    (∃ bd, bW[JSStr.ofString "mightHavePendingSyncWork"]? = some bd ∧ bd.mutable = true) ∧
+    ∃ bd, bW[JSStr.ofString "didScheduleMicrotask"]? = some bd ∧ bd.mutable = true
 
 theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdF bdL bdM bdD bdS : Binding} {R fS : ObjId} {dS : FuncData}
@@ -96,7 +97,7 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     refine ⟨_, rfl, ?_⟩
     simp only [Std.HashMap.getElem?_modify, js_simp, hGF, hGL, hGM, hGD, Option.map_some]
     refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-    simp [hGMm]
+    simp [hGMm, hGDm]
   case fu => js_side
   case post =>
     intro b w1 h1 hQ
@@ -151,7 +152,7 @@ theorem call_scheduled {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value
     frame_go' []
   case sch =>
     refine ⟨_, by rw [setEnv_envEntry_self _ _ _ (by simp; omega)]; simp only [declLike_withBindings', hGe, Option.map]; rfl, ?_⟩
-    simp [Std.HashMap.getElem?_modify, hGF, hGFv, hGL, hGLv, hGM, hGD, hGMm]
+    simp [Std.HashMap.getElem?_modify, hGF, hGFv, hGL, hGLv, hGM, hGD, hGMm, hGDm]
   case fu => simp; omega
   case post =>
     intro b w1 h1 hQ
@@ -171,6 +172,7 @@ theorem call_flagged {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} 
     (hGM : bG[JSStr.ofString "mightHavePendingSyncWork"]? = some bdM) (hGMm : bdM.mutable = true)
     (hGMv : bdM.value.isSome = true)
     (hGD : bG[JSStr.ofString "didScheduleMicrotask"]? = some bdD) (hGDv : bdD.value = some (.bool true))
+    (hGDm : bdD.mutable = true)
     (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) :
     WP eng answer (n + 1) h (callImpl eng (.obj fo) t #[.obj R]) s fun v w h' =>
       v = .undefined ∧ Frame (fpS d.env) s w ∧ s.fuel ≤ w.fuel + 20 ∧ h' = h ∧ Scheduled w d.env oG R := by
@@ -194,7 +196,7 @@ theorem call_flagged {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} 
     · simp only [restore_envEntry]
       rw [setEnv_envEntry_self _ _ _ (by simp; omega)]
       simp only [declLike_withBindings', bodyState_envEntry_lt (s := s) (fo := fo) (d := d) (t := t) (args := #[.obj R]) _ hG, hGe, Option.map]
-    · simp [Std.HashMap.getElem?_modify, hGF, hGFv, hGL, hGLv, hGM, hGD, hGDv, hGMm]
+    · simp [Std.HashMap.getElem?_modify, hGF, hGFv, hGL, hGLv, hGM, hGD, hGDv, hGMm, hGDm]
   case fr =>
     simp only [fpS]
     refine frame_restore ?_ s

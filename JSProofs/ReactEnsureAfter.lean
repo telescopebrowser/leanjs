@@ -41,7 +41,7 @@ theorem ensure_call {n : Nat} {h : σ} {fo : ObjId} {x w sW sP : State} {g : Env
       (∃ a b c, (((w'.restore sW).restore sP).objEntry R).props.get? (.str "pendingLanes") =
         some (.data (.num (F64.fin false 0 (-1074))) a b c)) ∧
       Pu ((w'.restore sW).restore sP) h' ∧ h' = h := by
-  obtain ⟨⟨bW, hdW, g1, g2, g3, g4, bdm, g5, g5m⟩, ⟨pa, pb, pc, hPL⟩,
+  obtain ⟨⟨bW, hdW, g1, g2, g3, g4, ⟨bdm, g5, g5m⟩, ⟨bdd, g6, g6m⟩⟩, ⟨pa, pb, pc, hPL⟩,
     ⟨bW2, bdW, bdL, lv, hd2, hWR, hWRv, hRL, hRLv, hFS, -⟩, ⟨na, nb, nc, hNx⟩, ⟨ca, cb, cc, hCa⟩, ⟨ta, tb, tc, hTo⟩,
     hg, hR, hRk, hfo, dE, hk0, hcode, hcls, hmode, hdenv⟩ := hD
   have hlt : fo < w.heap.size := Nat.lt_of_lt_of_le hfo hF.heap_le
@@ -58,15 +58,17 @@ theorem ensure_call {n : Nat} {h : σ} {fo : ObjId} {x w sW sP : State} {g : Env
   obtain ⟨bD, hD1, hD1v⟩ := bind_value g4
   have hMe : bM = bdm := by rw [hM1] at g5; exact Option.some.inj g5
   subst hMe
+  have hDe : bD = bdd := by rw [hD1] at g6; exact Option.some.inj g6
+  subst hDe
   refine wp_mono (ReactEnsureRoot.call_flagged (n := n) (d := dE) (t := .undefined) (bG := bW) (oG := oG)
     hlt hk (by omega) hcode hcls hmode (by rw [hdenv]; exact hgw) (by rw [hdenv, hEw]; exact hdW)
-    hF1 hF1v hL1 hL1v hM1 g5m (by rw [hM1v]; rfl) hD1 hD1v hRw (by rw [hOw]; exact hRk)) ?_
-  rintro v w' h' ⟨-, hS, hfu, rfl, -⟩
-  rw [hdenv] at hS
+    hF1 hF1v hL1 hL1v hM1 g5m (by rw [hM1v]; rfl) hD1 hD1v g6m hRw (by rw [hOw]; exact hRk)) ?_
+  rintro v w' h' ⟨-, hS, hfu, rfl, hSch⟩
+  rw [hdenv] at hS hSch
   have hO' : w'.objEntry R = x.objEntry R := by
     rw [hS.obj_eq R hRw (fun k hk => by simp [ReactEnsureRoot.fpS] at hk), hOw]
   obtain ⟨bW', hdW', hxW'⟩ := declLike_frame hS hgw (by rw [hEw]; exact hdW)
-  refine ⟨hS, hfu, ⟨⟨bW', bdW, bdL, lv, ?_, ?_, hWRv, ?_, hRLv, ?_⟩, ?_, ?_, ?_⟩, ?_, hPu w' hS, rfl⟩
+  refine ⟨hS, hfu, ⟨⟨bW', bdW, bdL, lv, ?_, ?_, hWRv, ?_, hRLv, ?_⟩, ?_, ?_, ?_, ?_⟩, ?_, hPu w' hS, rfl⟩
   · simp only [restore_envEntry]; exact hdW'
   · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hWR
   · rw [hxW' _ (by simp [ReactEnsureRoot.fpS])]; exact hRL
@@ -74,6 +76,10 @@ theorem ensure_call {n : Nat} {h : σ} {fo : ObjId} {x w sW sP : State} {g : Env
   · exact ⟨na, nb, nc, by simp only [restore_objEntry, hO']; exact hNx⟩
   · exact ⟨ca, cb, cc, by simp only [restore_objEntry, hO']; exact hCa⟩
   · exact ⟨ta, tb, tc, by simp only [restore_objEntry, hO']; exact hTo⟩
+  · obtain ⟨bS, hdS, -, -, s3, s4, ⟨bm, hm1, hm2⟩, ⟨bd, hd1, hd2⟩⟩ := hSch
+    refine ⟨bS, bm, bd, by simp only [restore_envEntry]; exact hdS, hm1, hm2, ?_, hd1, hd2, ?_⟩
+    · rw [hm1] at s3; simp only [Option.bind_some] at s3; simp [s3]
+    · rw [hd1] at s4; simp only [Option.bind_some] at s4; simp [s4]
   · exact ⟨pa, pb, pc, by simp only [restore_objEntry, hO']; exact hPL⟩
 
 end

@@ -369,7 +369,7 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     have ho6 := objEntry_frame0 hF6 (o := FR) (by simp; exact hlt5 FR hFR)
     simp only [Done, ReactEnsureRoot.Scheduled, restore_envEntry, restore_objEntry, hd6, ho6]
     simp only [js_simp, hGd5, if_true, hS1, Option.map]
-    obtain ⟨g1, g2, g3, g4, bdm, g5, g5m⟩ := hS2
+    obtain ⟨g1, g2, g3, g4, ⟨bdm, g5, g5m⟩, ⟨bdd, g6, g6m⟩⟩ := hS2
     obtain ⟨bS', hdS', hxS'⟩ := declLike_frame hFs5 hG hGe
     have ebS : bS' = bS := by rw [hS1] at hdS'; simp only [Option.some.injEq, Prod.mk.injEq] at hdS'; exact hdS'.1.symm
     subst ebS
@@ -394,7 +394,8 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
             Prod.mk.injEq, or_false, List.not_mem_nil, false_or] at hm
           rcases hk with rfl | rfl | rfl <;> simp (config := { decide := true }) at hm
         · exact (hfpEp _ hm).1 rfl
-    refine ⟨⟨_, rfl, ?_, ?_, ?_, ?_, bdm, by simp [Std.HashMap.getElem?_modify, g5], g5m⟩, ⟨_, _, _, hFRl5⟩,
+    refine ⟨⟨_, rfl, ?_, ?_, ?_, ?_, ⟨bdm, by simp [Std.HashMap.getElem?_modify, g5], g5m⟩,
+      ⟨bdd, by simp [Std.HashMap.getElem?_modify, g6], g6m⟩⟩, ⟨_, _, _, hFRl5⟩,
       ⟨_, bWR, bRL, lv, rfl, ?_, gWRv, ?_, gRLv, ?_, ?_⟩, ⟨nxw, nxe, nxc, ?_⟩, ⟨cpw, cpe, cpc, ?_⟩, ⟨thw, the, thc, ?_⟩,
       ?eg, ?eh, ?ek, ?el, dEn, ?em, hEnc1, hEnc2, hEnc3, hEnc4⟩
     case eg => exact Nat.lt_trans hG hS6

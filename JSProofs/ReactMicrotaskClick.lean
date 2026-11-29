@@ -228,7 +228,7 @@ theorem flush_click {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {
         (by simp [ReactFlushSync.fpW]), hIF,
       ReactFlushSync.After.frame hA2 hF2 hg2 (ReactFacts.RootOut.lt hRO)
         (by intro x hx; simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
-            rcases hx with rfl | rfl | rfl <;> simp [ReactFlushSync.fpW])
+            rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp [ReactFlushSync.fpW])
         (by simp [ReactFlushSync.fpW])⟩
     simp only [ReactFlushSync.fpW, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl <;> first | exact Nat.lt_succ_self _ | exact Nat.lt_succ_of_lt hG
@@ -511,7 +511,7 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
       -- (and the frame from the microtask's start: before the work, the locals, the work)
       refine ⟨hFr, by omega, ⟨⟨w3, h3, w.envs.size, hPu, ?_⟩, frame_restore (frame_trans hFs hFr) s,
         ReactEnsureCall.queuedB_before hFs (by first | rfl | simp [Footprint.union, fpPre]) hQB, hRO, hIF,
-        ⟨hA.1, hA.2, hA.3, hA.4⟩⟩, hHI'⟩
+        ⟨hA.1, hA.2, hA.3, hA.4, hA.5⟩⟩, hHI'⟩
       rw [hLenv] at hF3
       exact frame_restore hF3 s
 
@@ -690,7 +690,7 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hHI := hHI1))
     fun v w' h' ⟨_, ⟨⟨w2, h2, e2, hPu, hF2⟩, hFc, hQB, hRO, hIF, hA⟩, _⟩ =>
       ⟨⟨w2, h2, e2, hPu, frame_restore hF2 s⟩, _, frame_restore (frame_trans hF hFc) s,
-        ReactEnsureCall.queuedB_before hF rfl hQB, hRO, hIF, ⟨hA.1, hA.2, hA.3, hA.4⟩⟩
+        ReactEnsureCall.queuedB_before hF rfl hQB, hRO, hIF, ⟨hA.1, hA.2, hA.3, hA.4, hA.5⟩⟩
 
 end
 

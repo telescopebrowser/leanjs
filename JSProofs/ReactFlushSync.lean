@@ -57,18 +57,27 @@ structure After (w : State) (g : EnvId) (oG : Option EnvId) (R : ObjId) (bdF : B
   cancel : ∃ a b c, (w.objEntry R).props.get? (.str "cancelPendingCommit") = some (.data .null a b c)
   timeout : ∃ a b c, (w.objEntry R).props.get? (.str "timeoutHandle") =
     some (.data (.num (F64.fin false 4503599627370496 (-52)).neg) a b c)
+  /-- The schedule's flags: bindings, mutable, with values (what the next `processRootScheduleInMicrotask` assigns). -/
+  flags : ∃ bW bM bD, Scope.declLike? (w.envEntry g) = some (bW, oG) ∧
+    bW[JSStr.ofString "mightHavePendingSyncWork"]? = some bM ∧ bM.mutable = true ∧ bM.value.isSome = true ∧
+    bW[JSStr.ofString "didScheduleMicrotask"]? = some bD ∧ bD.mutable = true ∧ bD.value.isSome = true
 
 /-- Kept by a frame that writes none of `After`'s names or the root's three fields. -/
 theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option EnvId} {R : ObjId} {bdF : Binding}
     (h : After w g oG R bdF) (hF : Frame fp w w') (hg : g < w.envs.size) (hR : R < w.heap.size)
     (hb : ∀ x ∈ [JSStr.ofString "workInProgressRoot", JSStr.ofString "workInProgressRootRenderLanes",
-      JSStr.ofString "firstScheduledRoot"], (g, x) ∉ fp.binds)
+      JSStr.ofString "firstScheduledRoot", JSStr.ofString "mightHavePendingSyncWork",
+      JSStr.ofString "didScheduleMicrotask"], (g, x) ∉ fp.binds)
     (hp : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "cancelPendingCommit", JSStr.ofString "timeoutHandle"],
       (R, PropKey.str k) ∉ fp.props) : After w' g oG R bdF := by
-  obtain ⟨⟨bW, bdW, bdL, lv, hd, h1, h2, h3, h4, h5⟩, ⟨a1, b1, c1, hn⟩, ⟨a2, b2, c2, hc⟩, ⟨a3, b3, c3, ht⟩⟩ := h
+  obtain ⟨⟨bW, bdW, bdL, lv, hd, h1, h2, h3, h4, h5⟩, ⟨a1, b1, c1, hn⟩, ⟨a2, b2, c2, hc⟩, ⟨a3, b3, c3, ht⟩,
+    ⟨bW', bM, bD, hd', m1, m2, m3, d1, d2, d3⟩⟩ := h
   obtain ⟨bw, hdw, hbw⟩ := declLike_frame hF hg hd
+  have hbe : bW' = bW := by rw [hd] at hd'; simp only [Option.some.injEq, Prod.mk.injEq] at hd'; exact hd'.1.symm
+  subst hbe
   refine ⟨⟨bw, bdW, bdL, lv, hdw, by rw [hbw _ (hb _ (by simp))]; exact h1, h2, by rw [hbw _ (hb _ (by simp))]; exact h3, h4,
-    by rw [hbw _ (hb _ (by simp))]; exact h5⟩, ⟨a1, b1, c1, ?_⟩, ⟨a2, b2, c2, ?_⟩, ⟨a3, b3, c3, ?_⟩⟩
+    by rw [hbw _ (hb _ (by simp))]; exact h5⟩, ⟨a1, b1, c1, ?_⟩, ⟨a2, b2, c2, ?_⟩, ⟨a3, b3, c3, ?_⟩,
+    ⟨bw, bM, bD, hdw, by rw [hbw _ (hb _ (by simp))]; exact m1, m2, m3, by rw [hbw _ (hb _ (by simp))]; exact d1, d2, d3⟩⟩
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hn
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hc
   · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact ht
