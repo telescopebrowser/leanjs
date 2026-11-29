@@ -928,6 +928,22 @@ def framesIn : MetaM (Array (Expr × Expr × Expr)) := do
     if let some (x, y) := r then out := out.push (d.toExpr, x, y)
   return out
 
+/-- Whether the context's frames lead from `a` to `b` (`framePath` without building the proof: the test most callers
+need before a fact fits). -/
+def frameReach (a b : Expr) : MetaM Bool := do
+  if a == b then return false
+  let fs ← framesIn
+  let mut seen : Array Expr := #[a]
+  let mut i := 0
+  while i < seen.size do
+    let st := seen[i]!
+    for (_, x, y) in fs do
+      if x == st && !seen.contains y then
+        if y == b then return true
+        seen := seen.push y
+    i := i + 1
+  return false
+
 /-- A frame from `a` to `b` composed from the context's (breadth first, the proof built for the path found only). -/
 def framePath (a b : Expr) : MetaM (Option Expr) := do
   if a == b then return none
@@ -1598,7 +1614,7 @@ def matchOne (g : MVarId) (far : Bool := false) : TermElabM Bool := g.withContex
     for (h, a, L, elems, keys) in ← timed "match:lists" factListsKeyed do
       if a == w then continue
       unless keys.any (fun (c', k') => c' == c && (k == k' || k == "?" || k' == "?")) do continue
-      let some pf ← timed "match:farpath" (framePath a w) | continue
+      unless ← timed "match:farreach" (frameReach a w) do continue
       for i in [:elems.size] do
         let (c', k') := keys[i]!
         unless c' == c && (k == k' || k == "?" || k' == "?") do continue
@@ -1607,7 +1623,9 @@ def matchOne (g : MVarId) (far : Bool := false) : TermElabM Bool := g.withContex
         let saved ← saveState
         let ok ← timed "match:fartrial" (try withReducible (defEqC e f) catch _ => pure false)
         saved.restore
-        if ok && !(far.any fun x => x.2.2.2.2.1 == e) then far := far.push (h, L, a, i, e, pf)
+        if ok && !(far.any fun x => x.2.2.2.2.1 == e) then
+          let some pf ← timed "match:farpath" (framePath a w) | continue
+          far := far.push (h, L, a, i, e, pf)
     if far.size == 1 || (ground && far.size ≥ 1) then
       let (h, L, a, i, e, pf) := far[0]!
       let hm ← idxLt i L
