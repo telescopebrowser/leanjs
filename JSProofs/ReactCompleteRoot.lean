@@ -135,7 +135,7 @@ theorem root_spec {n : Nat} {h : σ} {fW : ObjId} {dW : FuncData} {tW : Value} {
       (∃ a b, (w.objEntry VS).props.get? (.str "0") = some (.data .null true a b)) ∧
       (∃ a b, (w.objEntry VS).props.get? (.str "1") = some (.data .null true a b)) ∧
       (∃ a b, (w.objEntry VS).props.get? (.str "2") = some (.data .null true a b)) ∧
-      (∃ a b, (w.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b)) ∧
+      (∃ a b, (w.objEntry VS).props.get? (.str "3") = some (.data .null true a b)) ∧
       (∃ a b, (w.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b)) ∧
       (∃ a b, (w.objEntry Cx).props.get? (.str "_currentValue") = some (.data vu true a b)) ∧
       (∃ a b, (w.objEntry CS).props.get? (.str "current") = some (.data o2 true a b)) ∧
@@ -311,9 +311,9 @@ theorem root_spec {n : Nat} {h : σ} {fW : ObjId} {dW : FuncData} {tW : Value} {
     ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCF z3) (by simp)]; exact hW4⟩
   have PRI : ∃ a b, (w4.objEntry RI).props.get? (.str "current") = some (.data o0 true a b) :=
     ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hRI z3) (by simp)]; exact hW5⟩
-  have PV3 : ∃ a b, (w4.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b) :=
+  have PV3 : ∃ a b, (w4.objEntry VS).props.get? (.str "3") = some (.data .null true a b) :=
     ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hVS z3) (by simp [n3]), props_frame hF3 (Nat.lt_of_lt_of_le hVS z2)
-      (by simp [ReactRootPops.fpHC, n3])]; exact hS2⟩
+      (by simp [ReactRootPops.fpHC, n3]), ← n3]; exact hS2⟩
   have PCu : ∃ a b, (w4.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b) :=
     ⟨_, _, by rw [props_frame hF4 (Nat.lt_of_lt_of_le hCu z3) (by simp), props_frame hF3 (Nat.lt_of_lt_of_le hCu z2)
       (by simp [ReactRootPops.fpHC, dU1, dU2, dU3])]; exact hC2⟩

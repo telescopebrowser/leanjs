@@ -220,7 +220,7 @@ theorem unit_spec {n : Nat} {h : σ} {fU : ObjId} {dU : FuncData} {tU : Value} {
       ((∃ a b, (w.objEntry VS).props.get? (.str "0") = some (.data .null true a b)) ∧
         (∃ a b, (w.objEntry VS).props.get? (.str "1") = some (.data .null true a b)) ∧
         (∃ a b, (w.objEntry VS).props.get? (.str "2") = some (.data .null true a b)) ∧
-        (∃ a b, (w.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b)) ∧
+        (∃ a b, (w.objEntry VS).props.get? (.str "3") = some (.data .null true a b)) ∧
         (∃ a b, (w.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b)) ∧
         (∃ a b, (w.objEntry Cx).props.get? (.str "_currentValue") = some (.data vu true a b)) ∧
         (∃ a b, (w.objEntry CS).props.get? (.str "current") = some (.data o2 true a b)) ∧
@@ -384,15 +384,9 @@ theorem unit_spec {n : Nat} {h : σ} {fU : ObjId} {dU : FuncData} {tU : Value} {
     (fun q hq _ => by simp [ReactCompleteRoot.fpRC] at hq
                       rcases hq with hq | hq | hq | hq | hq | hq | hq | hq | hq | hq | hq | hq <;> simp [fpU, ReactCompleteButton.fpCW, ReactCompleteButton.fpCC, ReactCompleteRoot.fpRC, hq])
     (fun _ => rfl)
-  refine ⟨?_, by omega, ?facts, ?cs, ⟨_, rfl, { bdWIP with value := some .null }, by simp [Std.HashMap.getElem?_modify, hbwW], rfl,
+  refine ⟨?_, by omega, ?facts, ⟨_, rfl, { bdWIP with value := some .null }, by simp [Std.HashMap.getElem?_modify, hbwW], rfl,
     { bdES with value := some (.num (F64.fin false 5629499534213120 (-50))) }, by simp [Std.HashMap.getElem?_modify, hbwE, hGES], rfl,
     by simpa using hGESm⟩⟩
-  case cs =>
-    obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8⟩ := hCS3
-    have n3 : numberToJSStr (F64.fin false 6755399441055744 (-51)) = JSStr.ofString "3" := by decide
-    rw [n3] at c3
-    repeat' apply And.intro
-    all_goals assumption
   case facts =>
     refine ⟨?f1, ?f2, ?f3, ?f4, ?f5, ?f6⟩
     case f1 => rw [props_frame hF3 (Nat.lt_of_lt_of_le hX gZ3) (by simp [ReactCompleteRoot.fpRC, hCX, Ne.symm hCX, hRX, Ne.symm hRX, hRC, Ne.symm hRC]), gW3]; rw [props_frame hF2 (Nat.lt_of_lt_of_le hX gZ2) (by simp [ReactCompleteButton.fpCC, hCX, Ne.symm hCX, hRX, Ne.symm hRX, hRC, Ne.symm hRC]), gW2]; exact hXf1
