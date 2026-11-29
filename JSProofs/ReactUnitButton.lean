@@ -438,6 +438,7 @@ theorem button_unit_spec_c {n : Nat}
       (w.objEntry C).props.get? (.str "return") = some (.data (.obj R) true rwe2 rwc2) ∧
         (w.objEntry X).props.get? (.str "memoizedProps") = some (.data (.obj P1) true mpe' mpc')) ∧
       ((∃ a b, (w.objEntry VS).props.get? (.str "0") = some (.data .null true a b)) ∧ (∃ a b, (w.objEntry VS).props.get? (.str "1") = some (.data .null true a b)) ∧ (∃ a b, (w.objEntry VS).props.get? (.str "2") = some (.data .null true a b)) ∧ (∃ a b, (w.objEntry VS).props.get? (.str (numberToJSStr (F64.fin false 6755399441055744 (-51)))) = some (.data .null true a b)) ∧ (∃ a b, (w.objEntry Cu).props.get? (.str "current") = some (.data o3 true a b)) ∧ (∃ a b, (w.objEntry Cx).props.get? (.str "_currentValue") = some (.data vu true a b)) ∧ (∃ a b, (w.objEntry CS).props.get? (.str "current") = some (.data o2 true a b)) ∧ (∃ a b, (w.objEntry CF).props.get? (.str "current") = some (.data o1 true a b)) ∧ (∃ a b, (w.objEntry RI).props.get? (.str "current") = some (.data o0 true a b))) ∧
+      (∃ a b, (w.objEntry X).props.get? (.str "child") = some (.data .null true a b)) ∧ (∃ a b, (w.objEntry X).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true a b)) ∧
       ∃ bm, Scope.declLike? (w.envEntry g) = some (bm, oG) ∧ ∃ bd, bm[JSStr.ofString "workInProgress"]? = some bd ∧
         bd.value = some .null ∧
         ∃ bd, bm[JSStr.ofString "workInProgressRootExitStatus"]? = some bd ∧ bd.value = some (.num (F64.fin false 5629499534213120 (-50))) ∧ bd.mutable = true := by
@@ -578,6 +579,13 @@ theorem button_unit_spec_c {n : Nat}
   obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, d8⟩ := hCS2
   have d3' := d3
   rw [show numberToJSStr (F64.fin false 6755399441055744 (-51)) = JSStr.ofString "3" by decide] at d3'
+  -- (the button fiber's child and lanes as its `beginWork` left them: completeUnitOfWork leaves both)
+  have hXcW2 : ∃ a b, (w2.objEntry X).props.get? (.str "child") = some (.data .null true a b) := ⟨_, _, by
+    rw [props_frame hF2 (Nat.lt_of_lt_of_le hX gZ2) (by simp [ReactCompleteUnit.fpU, ReactCompleteButton.fpCW,
+      ReactCompleteButton.fpCC, ReactCompleteRoot.fpRC])]; exact hXc2⟩
+  have hXlW2 : ∃ a b, (w2.objEntry X).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true a b) :=
+    ⟨_, _, by rw [props_frame hF2 (Nat.lt_of_lt_of_le hX gZ2) (by simp [ReactCompleteUnit.fpU, ReactCompleteButton.fpCW,
+      ReactCompleteButton.fpCC, ReactCompleteRoot.fpRC])]; exact hXla2⟩
   subst hv2 hh2
   have hXmpW2 : (w2.objEntry X).props.get? (.str "memoizedProps") = some (.data (.obj P1) true mpe' mpc') := by
     rw [props_frame hF2 (Nat.lt_of_lt_of_le hX gZ2) (by simp [ReactCompleteUnit.fpU, ReactCompleteButton.fpCW,
