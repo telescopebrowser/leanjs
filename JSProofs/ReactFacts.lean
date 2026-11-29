@@ -58,6 +58,20 @@ theorem BindIs.setEnv_modify {w : State} {g : EnvId} {x y : JSStr} {v : Value} {
   · rw [setEnv_envEntry_self _ _ _ hg, declLike_withBindings', ← hent, hd]; rfl
   · rw [Std.HashMap.getElem?_modify]; simp only [hb]; split <;> simp_all
 
+/-- `x` itself assigned `v` (the engine's assignment: the value replaced, the rest kept). -/
+theorem BindIs.setEnv_assign {w : State} {g : EnvId} {x : JSStr} {v : Value} {ev : Env}
+    {bm : Std.HashMap JSStr Binding} {o : Option EnvId} {bd : Binding} (hg : g < w.envs.size) (hent : w.envEntry g = ev)
+    (hd : Scope.declLike? ev = some (bm, o)) (hb : bm[x]? = some bd) (hm : bd.mutable = true) :
+    BindIs (w.setEnv g (ev.withBindings (·.modify x fun bd =>
+      { value := some v, mutable := bd.mutable, strict := bd.strict, deletable := bd.deletable }))) g x v := by
+  refine ⟨bm.modify x fun bd => { value := some v, mutable := bd.mutable, strict := bd.strict, deletable := bd.deletable },
+    o, { value := some v, mutable := bd.mutable, strict := bd.strict, deletable := bd.deletable }, ?_, ?_, rfl, hm⟩
+  · rw [setEnv_envEntry_self _ _ _ hg, declLike_withBindings', hd]; rfl
+  · rw [Std.HashMap.getElem?_modify]; simp [hb]
+
+@[simp] theorem bindIs_restore {w c : State} {g : EnvId} {x : JSStr} {v : Value} :
+    BindIs (w.restore c) g x v ↔ BindIs w g x v := Iff.rfl
+
 theorem SelInfo.setProp {w : State} {g : EnvId} {E : ObjId} {ev : Value} {hs : Nat} (h : SelInfo w g E ev hs)
     {o : ObjId} (ho : o < hs) (k : PropKey) (p : Property) : SelInfo (w.setProp o k p) g E ev hs := by
   obtain ⟨⟨SI, h1, h2, h3, h4, h5, h6⟩, h7, h8⟩ := h

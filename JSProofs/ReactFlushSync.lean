@@ -1,3 +1,4 @@
+import JSProofs.ReactFacts
 import JSProofs.ReactSchedTaskRoot
 import JSProofs.FSWGen
 
@@ -57,6 +58,21 @@ structure After (w : State) (g : EnvId) (oG : Option EnvId) (R : ObjId) (bdF : B
   timeout : ∃ a b c, (w.objEntry R).props.get? (.str "timeoutHandle") =
     some (.data (.num (F64.fin false 4503599627370496 (-52)).neg) a b c)
 
+/-- Kept by a frame that writes none of `After`'s names or the root's three fields. -/
+theorem After.frame {fp : Footprint} {w w' : State} {g : EnvId} {oG : Option EnvId} {R : ObjId} {bdF : Binding}
+    (h : After w g oG R bdF) (hF : Frame fp w w') (hg : g < w.envs.size) (hR : R < w.heap.size)
+    (hb : ∀ x ∈ [JSStr.ofString "workInProgressRoot", JSStr.ofString "workInProgressRootRenderLanes",
+      JSStr.ofString "firstScheduledRoot"], (g, x) ∉ fp.binds)
+    (hp : ∀ k ∈ [JSStr.ofString "next", JSStr.ofString "cancelPendingCommit", JSStr.ofString "timeoutHandle"],
+      (R, PropKey.str k) ∉ fp.props) : After w' g oG R bdF := by
+  obtain ⟨⟨bW, bdW, bdL, lv, hd, h1, h2, h3, h4, h5⟩, ⟨a1, b1, c1, hn⟩, ⟨a2, b2, c2, hc⟩, ⟨a3, b3, c3, ht⟩⟩ := h
+  obtain ⟨bw, hdw, hbw⟩ := declLike_frame hF hg hd
+  refine ⟨⟨bw, bdW, bdL, lv, hdw, by rw [hbw _ (hb _ (by simp))]; exact h1, h2, by rw [hbw _ (hb _ (by simp))]; exact h3, h4,
+    by rw [hbw _ (hb _ (by simp))]; exact h5⟩, ⟨a1, b1, c1, ?_⟩, ⟨a2, b2, c2, ?_⟩, ⟨a3, b3, c3, ?_⟩⟩
+  · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hn
+  · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact hc
+  · rw [props_frame hF hR (by simpa using hp _ (by simp))]; exact ht
+
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 10000 in
 theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
@@ -104,7 +120,8 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     WP eng answer (n + 1) h (callImpl eng (.obj fo) t
         #[.num (F64.fin false 0 (-1074)), .bool false]) s fun v w h' =>
       v = .undefined ∧ Frame ⟨(d.env, JSStr.ofString "isFlushingWork") :: fpP.binds, fpP.props, fpP.jobs⟩ s w ∧
-      s.fuel ≤ w.fuel + kP + 200 ∧ (∃ w2 h2, P w2 h2 ∧ Frame (fpW s.envs.size d.env) w2 w) ∧ HI h' := by
+      s.fuel ≤ w.fuel + kP + 200 ∧ (∃ w2 h2, P w2 h2 ∧ Frame (fpW s.envs.size d.env) w2 w) ∧ HI h' ∧
+        ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) := by
   replace hNext1 := ReactDSSI.Hold.mk hNext1
   replace hPre := ReactDSSI.Hold.mk hPre
   replace hPerf := ReactDSSI.Hold.mk hPerf
@@ -214,6 +231,16 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   all_goals (try apply And.intro)
   all_goals (try apply And.intro)
   all_goals (try apply And.intro)
+  any_goals (simp only [ReactFacts.bindIs_restore]; refine ReactFacts.BindIs.setEnv_assign (bd := { value := some (.bool true), mutable := bdI.mutable, strict := bdI.strict, deletable := bdI.deletable }) ?fg ?fe hW2 ?fb hGIm)
+  case fb => rw [hWI]; simp [Std.HashMap.getElem?_modify, hGI]
+  case fg =>
+    have h4 : d.env < w4.envs.size := envs_frame hF4 (by simp only [js_simp]; first | exact hG3s | omega)
+    first | omega | (simp only [js_simp]; omega) | (simp; omega)
+  case fe =>
+    first
+    | rfl
+    | (js_norm [*, envEntry_frame0 hF4 (by simp only [js_simp]; first | exact hG3s | omega), hne, Ne.symm hne]; done)
+    | (simp only [js_simp, setEnv_envEntry_ne _ _ _ _ hne]; rw [envEntry_frame0 hF4 (by simp only [js_simp]; first | exact hG3s | omega)]; simp only [js_simp])
   all_goals first | rfl | omega | exact hHI3 | (refine ⟨w3, _, hP3, ?_⟩; simp only [fpW]; frame_go' [*, hne, Ne.symm hne, envEntry_frame0 hF4, objEntry_frame0 hF4, heap_frame hF4, envs_frame hF4]) | frame_go' [*, hne, Ne.symm hne, hG1, fpA, envEntry_frame0 hF4, objEntry_frame0 hF4, heap_frame hF4, envs_frame hF4]
 
 set_option maxHeartbeats 2000000 in

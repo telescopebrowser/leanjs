@@ -181,12 +181,12 @@ theorem flush_click {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {
         #[.num (F64.fin false 0 (-1074)), .bool false]) s fun v w h' =>
       v = .undefined ∧ Frame ⟨(d.env, JSStr.ofString "isFlushingWork") :: fpP.binds, fpP.props, fpP.jobs⟩ s w ∧
       s.fuel ≤ w.fuel + kP + 200 ∧ (∃ w2 h2, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW s.envs.size d.env) w2 w) ∧
-      HI h' ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧ ReactFacts.RootOut w R := by
+      HI h' ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧ ReactFacts.RootOut w R ∧ ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After w d.env oG R bdF := by
   have hGw : ∀ {w : State}, Frame (ReactFlushSync.fpA d.env) s w → ∀ {o : ObjId}, o < s.heap.size →
       w.objEntry o = s.objEntry o := fun hF _ ho => objEntry_frame hF ho (by simp [ReactFlushSync.fpA])
   refine wp_mono (ReactFlushSync.call_spec (n := n + 1)
     (P := fun w h => AfterWork w R fG dG ∧ Pu w h ∧ ReactEnsureCall.QueuedB s (s.envs.size + 1) w d.env ∧
-      ReactFacts.RootOut w R)
+      ReactFacts.RootOut w R ∧ ReactFlushSync.After w d.env oG R bdF ∧ d.env < w.envs.size)
     hlt hk hf hcode hcls hmode hG hGe hGI hGIv hGIm hGM hGMv hGF hGFv hGW hGWv hGL hGLv hGG hGGv hGP hGPv hGS hGSv
     hGo hGk hPo hPk hSo hSk hR hRk hRn hRc hRt ?n1 ?pre ?perf hfpE hfpG hfpI hfpO ?n2 hHI) ?post
   case n1 =>
@@ -207,7 +207,7 @@ theorem flush_click {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {
     intro w h1 hF hsz hHI1 hIF hfu
     refine wp_mono (hPerf w h1 hF hHI1 hIF hfu) fun _ w' h' ⟨hF', hfu', hA, ⟨a, b, c, hp0⟩, hPu, hHI', hQ, hRO⟩ =>
       ⟨hF', hfu', hA, ⟨?_, hPu, ReactEnsureCall.queuedB_weaken
-        (ReactEnsureCall.queuedB_of hQ (hF.jobs_eq rfl).symm) (Nat.succ_le_of_lt hsz), hRO⟩, hHI'⟩
+        (ReactEnsureCall.queuedB_of hQ (hF.jobs_eq rfl).symm) (Nat.succ_le_of_lt hsz), hRO, hA, envs_frame hF' (envs_frame hF hG)⟩, hHI'⟩
     have hGo' : fG < w.heap.size := heap_frame hF hGo
     have hRo' : R < w.heap.size := heap_frame hF hR
     refine ⟨heap_frame hF' hGo', ?_, heap_frame hF' hRo', ?_, a, b, c, hp0⟩
@@ -221,10 +221,14 @@ theorem flush_click {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {
       hGcls hGmode (heap_frame hF hR2) (by rw [hW hR2]; exact hRk2) (by rw [hW hR2]; exact hp0))
       fun r w' h' ⟨hv, hF', hfu', hh'⟩ => ⟨hv, hF', by omega, hh'⟩
   case post =>
-    intro v w h' ⟨hv, hFr, hfu, ⟨w2, h2, ⟨_, hPu, hQB, hRO⟩, hF2⟩, hHI'⟩
+    intro v w h' ⟨hv, hFr, hfu, ⟨w2, h2, ⟨_, hPu, hQB, hRO, hA2, hg2⟩, hF2⟩, hHI', hIF⟩
     refine ⟨hv, hFr, hfu, ⟨w2, h2, hPu, hF2⟩, hHI', ReactEnsureCall.queuedB_weaken
       (ReactEnsureCall.queuedB_after hQB hF2 rfl fun p hp => ?_) (Nat.zero_le _),
       ReactFacts.RootOut.frame hRO hF2 (ReactFacts.RootOut.lt hRO)
+        (by simp [ReactFlushSync.fpW]), hIF,
+      ReactFlushSync.After.frame hA2 hF2 hg2 (ReactFacts.RootOut.lt hRO)
+        (by intro x hx; simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+            rcases hx with rfl | rfl | rfl <;> simp [ReactFlushSync.fpW])
         (by simp [ReactFlushSync.fpW])⟩
     simp only [ReactFlushSync.fpW, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl <;> first | exact Nat.lt_succ_self _ | exact Nat.lt_succ_of_lt hG
@@ -367,8 +371,8 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
     (hfpO : fpP.props.all (fun q => q.1 != fG) = true) (hHI : HI h) :
     WP eng answer (m + 3) h (callImpl eng (.obj fo) t #[]) s fun v w h' =>
       v = .undefined ∧ ((∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧
-        Frame (fpClick d.env s.envs.size R A fpP) s w ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧ ReactFacts.RootOut w R) ∧
-        HI h' := by
+        Frame (fpClick d.env s.envs.size R A fpP) s w ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧ ReactFacts.RootOut w R ∧
+        ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After w d.env oG R bdF) ∧ HI h' := by
   have hne : d.env ≠ s.envs.size := Nat.ne_of_lt hG
   -- (before the work: objects as they were through `fpA`)
   have objA : ∀ {w : State}, Frame (ReactProcessRoot.fpA d.env) s w → ∀ {o : ObjId}, o < s.heap.size →
@@ -377,7 +381,8 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
     (fpT := ReactSchedTaskRoot.fp R A) (fpF := ⟨(d.env, JSStr.ofString "isFlushingWork") :: fpP.binds, fpP.props, fpP.jobs⟩)
     (kF := kP + 200) (P := fun w _ => Frame (fpPre d.env R A) s w ∧ SchedOut w R A)
     (Q := fun x _ => (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) ∧
-      Frame (fpClick d.env s.envs.size R A fpP) s x ∧ ReactEnsureCall.QueuedB s 0 x d.env ∧ ReactFacts.RootOut x R)
+      Frame (fpClick d.env s.envs.size R A fpP) s x ∧ ReactEnsureCall.QueuedB s 0 x d.env ∧ ReactFacts.RootOut x R ∧
+      ReactFacts.BindIs x d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After x d.env oG R bdF)
     hlt hk (by omega) hcode hcls hmode hG hGe hGM hGMm hGMv hGD hGDm hGDv hGC hGCv hGF hGFv hGN hGNv hGT hGTv hGP0
     hGP0v hGL hGLv hNo hNk hTo hTk hLo hLk hR hRk hRn (by decide) (by decide) ?now ?task
     (by simp [ReactSchedTaskRoot.fp]) (by simp [ReactSchedTaskRoot.fp]) (by simp [ReactSchedTaskRoot.fp])
@@ -501,11 +506,12 @@ theorem processRoot_click {m : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Va
         List.mem_nil_iff, or_false, fpPerf] at hq ⊢
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact absurd hq' (Nat.lt_irrefl _) | simp | (simp only [] at hq'; omega)
     case post =>
-      intro v w' h' ⟨_, hFr, hfu', ⟨w3, h3, hPu, hF3⟩, hHI', hQB, hRO⟩
-      rw [hLenv] at hFr hQB
+      intro v w' h' ⟨_, hFr, hfu', ⟨w3, h3, hPu, hF3⟩, hHI', hQB, hRO, hIF, hA⟩
+      rw [hLenv] at hFr hQB hIF hA
       -- (and the frame from the microtask's start: before the work, the locals, the work)
       refine ⟨hFr, by omega, ⟨⟨w3, h3, w.envs.size, hPu, ?_⟩, frame_restore (frame_trans hFs hFr) s,
-        ReactEnsureCall.queuedB_before hFs (by first | rfl | simp [Footprint.union, fpPre]) hQB, hRO⟩, hHI'⟩
+        ReactEnsureCall.queuedB_before hFs (by first | rfl | simp [Footprint.union, fpPre]) hQB, hRO, hIF,
+        ⟨hA.1, hA.2, hA.3, hA.4⟩⟩, hHI'⟩
       rw [hLenv] at hF3
       exact frame_restore hF3 s
 
@@ -670,11 +676,11 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     WP eng answer (m + 4) h (callImpl eng (.obj c) .undefined #[]) s fun v w _ =>
       v = .undefined ∧ (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 w) ∧
         ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s w ∧ ReactEnsureCall.QueuedB s 0 w d.env ∧
-          ReactFacts.RootOut w R := by
+          ReactFacts.RootOut w R ∧ ReactFacts.BindIs w d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After w d.env oG R bdF := by
   refine wp_mono (ReactMicrotask.call_spec (n := m + 3)
     (Q := fun x _ => (∃ w2 h2 e, Pu w2 h2 ∧ Frame (ReactFlushSync.fpW e d.env) w2 x) ∧
       ∃ e, Frame (({} : Footprint).union (fpClick d.env e R A fpP)) s x ∧ ReactEnsureCall.QueuedB s 0 x d.env ∧
-        ReactFacts.RootOut x R) hcb (by omega) hG hGe hGX hGXv hec
+        ReactFacts.RootOut x R ∧ ReactFacts.BindIs x d.env (JSStr.ofString "isFlushingWork") (.bool false) ∧ ReactFlushSync.After x d.env oG R bdF) hcb (by omega) hG hGe hGX hGXv hec
     hGPRS hGPRSv hlt hk ?spec hHI) fun v w h' ⟨hv, hq⟩ => ⟨hv, hq⟩
   case spec =>
   intro w h1 hF hHI1 hfu
@@ -682,9 +688,9 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hClock := fun w' hF' => hClock w' (by simpa [Footprint.union] using frame_trans hF hF'))
     (hPerf := fun w' h2 hF' hHI2 hMF hfu' => hPerf w' h2 (by simpa [Footprint.union] using frame_trans hF hF') hHI2 hMF (by omega))
     (hHI := hHI1))
-    fun v w' h' ⟨_, ⟨⟨w2, h2, e2, hPu, hF2⟩, hFc, hQB, hRO⟩, _⟩ =>
+    fun v w' h' ⟨_, ⟨⟨w2, h2, e2, hPu, hF2⟩, hFc, hQB, hRO, hIF, hA⟩, _⟩ =>
       ⟨⟨w2, h2, e2, hPu, frame_restore hF2 s⟩, _, frame_restore (frame_trans hF hFc) s,
-        ReactEnsureCall.queuedB_before hF rfl hQB, hRO⟩
+        ReactEnsureCall.queuedB_before hF rfl hQB, hRO, hIF, ⟨hA.1, hA.2, hA.3, hA.4⟩⟩
 
 end
 
