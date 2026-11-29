@@ -23,8 +23,11 @@ def fpEn (e : EnvId) : Footprint :=
 
 /-- **The job the commit queues**: since `s`, the queue grew by one job, React's microtask callback `c` (a closure
 of the module `g`, its record `e` newer than `s`). What the follow-up job runs (`ReactIdleJob.microtask_idle`). -/
-def Queued (s w : State) (g : EnvId) : Prop :=
-  ∃ c e, w.jobs = s.jobs.push (.obj c, #[]) ∧ ReactSchedTask.Callback w c e g ∧ s.envs.size ≤ e
+def QueuedB (s : State) (b : Nat) (w : State) (g : EnvId) : Prop :=
+  ∃ c e, w.jobs = s.jobs.push (.obj c, #[]) ∧ ReactSchedTask.Callback w c e g ∧ b ≤ e
+
+/-- `QueuedB` with the callback's record newer than `s`. -/
+abbrev Queued (s w : State) (g : EnvId) : Prop := QueuedB s s.envs.size w g
 
 /-- Kept by a later frame that queues nothing and leaves records as old as `s` (the callback's is newer). -/
 theorem queued_after {s w w' : State} {g : EnvId} {fp : Footprint} (hQ : Queued s w g) (hF : Frame fp w w')
@@ -51,6 +54,48 @@ theorem queued_setEnv {s w : State} {g i : EnvId} {ev : Env} (hQ : Queued s w g)
   refine ⟨c, e, by simpa [State.setEnv] using hjobs, ⟨by simpa using hc, dc, by simpa using hk, h1, h2, h3, h4,
     by simpa [State.setEnv] using he, ?_⟩, hes⟩
   rw [setEnv_envEntry_ne _ _ _ _ hie]; exact hd
+
+@[simp] theorem setEnv_jobs (s : State) (e : EnvId) (ev : Env) : (s.setEnv e ev).jobs = s.jobs := by
+  simp [State.setEnv]
+
+@[simp] theorem setEnv_jobHead (s : State) (e : EnvId) (ev : Env) : (s.setEnv e ev).jobHead = s.jobHead := by
+  simp [State.setEnv]
+
+/-- Read from another start with the same queue, no newer. -/
+theorem queued_mono {s s' w : State} {g : EnvId} (hQ : Queued s' w g) (hj : s.jobs = s'.jobs)
+    (he : s.envs.size ≤ s'.envs.size) : Queued s w g := by
+  obtain ⟨c, e, hjobs, hcb, hes⟩ := hQ
+  exact ⟨c, e, by rw [hjobs, hj], hcb, Nat.le_trans he hes⟩
+
+/-- The bound kept, read from another start with the same queue. -/
+theorem queuedB_of {s s' w : State} {g : EnvId} (hQ : Queued s' w g) (hj : s.jobs = s'.jobs) :
+    QueuedB s s'.envs.size w g := by
+  obtain ⟨c, e, hjobs, hcb, hes⟩ := hQ
+  exact ⟨c, e, by rw [hjobs, hj], hcb, hes⟩
+
+theorem queuedB_weaken {s w : State} {g : EnvId} {b b' : Nat} (hQ : QueuedB s b w g) (hb : b' ≤ b) :
+    QueuedB s b' w g := by
+  obtain ⟨c, e, hjobs, hcb, hes⟩ := hQ
+  exact ⟨c, e, hjobs, hcb, Nat.le_trans hb hes⟩
+
+/-- Kept by a later frame that queues nothing and writes records below the bound. -/
+theorem queuedB_after {s w w' : State} {g : EnvId} {b : Nat} {fp : Footprint} (hQ : QueuedB s b w g)
+    (hF : Frame fp w w') (hj : fp.jobs = false) (hb : ∀ p ∈ fp.binds, p.1 < b) : QueuedB s b w' g := by
+  obtain ⟨c, e, hjobs, ⟨hc, dc, hk, h1, h2, h3, h4, he, hd⟩, hes⟩ := hQ
+  refine ⟨c, e, by rw [hF.jobs_eq hj, hjobs], ⟨Nat.lt_of_lt_of_le hc hF.heap_le, dc, by rw [kind_frame hF hc]; exact hk,
+    h1, h2, h3, h4, Nat.lt_of_lt_of_le he hF.envs_le, ?_⟩, hes⟩
+  rw [envEntry_frame hF he (List.all_eq_true.mpr fun p hp => by
+    have h1 := hb p hp
+    exact bne_iff_ne.mpr (fun h2 => by rw [h2] at h1; exact absurd h1 (Nat.not_lt.mpr hes)))]
+  exact hd
+
+theorem queuedB_before {s0 s w : State} {g : EnvId} {b : Nat} {fp : Footprint} (hF : Frame fp s0 s)
+    (hj : fp.jobs = false) (hQ : QueuedB s b w g) : QueuedB s0 b w g := by
+  obtain ⟨c, e, hjobs, hcb, hes⟩ := hQ
+  exact ⟨c, e, by rw [hjobs, hF.jobs_eq hj], hcb, hes⟩
+
+@[simp] theorem queuedB_restore {s w c : State} {g : EnvId} {b : Nat} :
+    QueuedB s b (w.restore c) g ↔ QueuedB s b w g := Iff.rfl
 
 @[simp] theorem queued_restore {s w c : State} {g : EnvId} : Queued s (w.restore c) g ↔ Queued s w g := Iff.rfl
 

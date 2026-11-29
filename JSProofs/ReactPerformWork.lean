@@ -1,3 +1,4 @@
+import JSProofs.ReactEnsureCall
 import JSProofs.ReactPrerender
 import JSProofs.ReactDSSI
 import JSProofs.PWRGen
@@ -116,7 +117,7 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
       WP eng answer n h1 (callImpl eng (.obj fCR) .undefined #[.obj R, alt0, x01, x02, x03,
           .num (F64.fin false 4503599627370496 (-51)), x04, x05, x06, x07, .num (F64.fin false 5629499534213120 (-50)),
           .null, .num (F64.fin false 0 (-1074)).neg, .num (F64.fin false 0 (-1074))]) w fun _ w' h' =>
-        Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h')
+        Frame fpC w w' ∧ w.fuel ≤ w'.fuel + kC ∧ PC w' h' ∧ HI h' ∧ ReactEnsureCall.Queued w w' d.env)
     (hfpCE : fpC.binds.all (fun q => q.1 != s.envs.size) = true)
     (hfpCS : (d.env, JSStr.ofString "ensureRootIsScheduled") ∉ fpC.binds)
     (hfpCO : fpC.props.all (fun q => q.1 != fE) = true)
@@ -124,10 +125,12 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     (hEnsure : ∀ w3 w h1, PC w3 h1 → HI h1 → Frame (fpOwn s.envs.size) w3 w → 20 ≤ w.fuel →
       WP eng answer n h1 (callImpl eng (.obj fE) .undefined #[.obj R]) w fun _ w' h' =>
         Frame fpE w w' ∧ w.fuel ≤ w'.fuel + kE ∧ Q (w'.restore s) h' ∧ HI h')
-    (hfpEB : fpE.binds.all (fun q => decide (q.1 < s.envs.size)) = true) (hHI : HI h) :
+    (hfpEB : fpE.binds.all (fun q => decide (q.1 < s.envs.size)) = true)
+    (hfpRj : fpR.jobs = false) (hfpEj : fpE.jobs = false) (hHI : HI h) :
     WP eng answer (n + 1) h (callImpl eng (.obj fo) t #[.obj R, .num (F64.fin false 4503599627370496 (-51)), .bool true]) s
       fun v w h' => v = .undefined ∧ Frame ⟨fpR.binds ++ fpC.binds ++ fpE.binds, fpR.props ++ fpC.props ++ fpE.props,
-        fpR.jobs || fpC.jobs || fpE.jobs⟩ s w ∧ s.fuel ≤ w.fuel + kR + kC + kE + 300 ∧ Q w h' ∧ HI h' := by
+        fpR.jobs || fpC.jobs || fpE.jobs⟩ s w ∧ s.fuel ≤ w.fuel + kR + kC + kE + 300 ∧ Q w h' ∧ HI h' ∧
+        ReactEnsureCall.Queued s w d.env := by
   replace hRender := ReactDSSI.Hold.mk hRender
   replace hComplete := ReactDSSI.Hold.mk hComplete
   replace hEnsure := ReactDSSI.Hold.mk hEnsure
@@ -197,8 +200,15 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   case fr3 => simp only [fpOwn]; frame_go' [*, hne, Ne.symm hne]
   case fu3 => simp only [js_simp] at hfu1 hfu2 ⊢; omega
   case post3 =>
-  intro r w3 h3 ⟨hF3, hfu3, hPC, hHI3⟩
+  intro r w3 h3 ⟨hF3, hfu3, hPC, hHI3, hQc⟩
   try simp only [js_simp] at hfu3
+  have hj2 : w2.jobs = s.jobs := by
+    rw [hF2.jobs_eq hfpRj]
+    simp only [ReactEnsureCall.setEnv_jobs]
+    rw [hF1.jobs_eq rfl]; simp [bodyState, entryState]
+  have hQ3 : ReactEnsureCall.Queued s w3 d.env := ReactEnsureCall.queued_mono hQc
+    (by first | exact hj2.symm | (simp only [js_simp]; exact hj2.symm) | simp [State.setEnv, hj2])
+    (by first | exact Nat.le_of_lt hE2s | omega | (simp only [js_simp]; omega) | (simp [State.setEnv]; omega))
   have hsz : ∀ {x : Nat}, x < w2.envs.size → x < w3.envs.size := fun hx =>
     envs_frame hF3 (by simp only [js_simp]; first | exact Nat.lt_succ_of_lt hx | exact hx | omega)
   have hE3 := envEntry_frame hF3 (e := s.envs.size) (by simp only [js_simp]; first | exact hE2a | exact hE2s | omega) hfpCE
@@ -230,6 +240,8 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   case fu4 => first | omega | (simp only [js_simp] at hfu3; omega)
   case post4 =>
   intro r w4 h4 ⟨hF4, hfu4, hQ, hHI4⟩
+  have hQ4 : ReactEnsureCall.Queued s w4 d.env := ReactEnsureCall.queued_after hQ3 hF4 hfpEj
+    (fun p hp => of_decide_eq_true (List.all_eq_true.mp hfpEB p hp))
   have hE4 := envEntry_frame hF4 (e := s.envs.size) (by first | exact hE3s | (simp only [js_simp]; exact hE3s) | (simp only [js_simp]; omega))
     (binds_avoid hfpEB (Nat.le_refl _))
   js [FDI.fdiCtx, Sem.inner, hQ, hE4]
@@ -237,7 +249,7 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   all_goals (try apply And.intro)
   all_goals (try apply And.intro)
   all_goals (try apply And.intro)
-  all_goals first | rfl | exact hQ | exact hHI4 | omega | (simp only [js_simp] at *; omega) | skip
+  all_goals first | rfl | exact hQ | exact hHI4 | exact hQ4 | (simp only [ReactEnsureCall.queued_restore]; exact hQ4) | omega | (simp only [js_simp] at *; omega) | skip
   frame_go' [*, hne, Ne.symm hne, hG1]
 
 end
