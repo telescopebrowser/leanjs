@@ -185,6 +185,38 @@ theorem hr_sound {α : Type} {n : Nat} {h : σ} {r : Res α} {b : α} {w : State
     exact call_ctx eng answer n K x w1 h1 cs1 b w h2 k2 ihk k1 (callImpl eng f t args s) _ cs cs h
       (drive_call eng n f t args s K cs) hrun fuel (by omega)
 
+/-- The embedder's loop ending normally with some fuel ends the same with more. -/
+theorem driveHostAt_mono {α : Type} {d : Nat} :
+    ∀ (fuel : Nat) (h : σ) (r : Res α) (cs : Conts) {b : α} {w : State} {cs' : Conts} {h' : σ},
+      driveHostAt eng answer d fuel h r cs = (.ok b w, cs', h') →
+      ∀ fuel', fuel ≤ fuel' → driveHostAt eng answer d fuel' h r cs = (.ok b w, cs', h') := by
+  intro fuel
+  induction fuel with
+  | zero => intro h r cs b w cs' h' he; simp [driveHostAt] at he
+  | succ n ih =>
+    intro h r cs b w cs' h' he fuel' hle
+    obtain ⟨m, rfl⟩ : ∃ m, fuel' = m + 1 := ⟨fuel' - 1, by omega⟩
+    unfold driveHostAt at he ⊢
+    rcases hd : drive eng d r cs with ⟨r2, cs2⟩
+    rw [hd] at he
+    rcases r2 with ⟨v, s⟩ | ⟨e, s⟩ | ⟨mm, s⟩ | ⟨q, s, kk⟩
+    · exact he
+    · exact he
+    · exact he
+    · cases q with
+      | host nm t a =>
+        rcases hp : answer h nm t a s with ⟨h1, o, s1⟩
+        simp only [hp] at he ⊢
+        exact ih _ _ _ he m (by omega)
+      | _ => exact he
+
+/-- **Soundness, the continuations fixed**: what `hr_sound` gives, the same for every large enough fuel. -/
+theorem hr_sound' {α : Type} {n : Nat} {h : σ} {r : Res α} {b : α} {w : State} {h' : σ} {k : Nat}
+    (hr : HR eng answer n h r b w h' k) (cs : Conts) :
+    ∃ cs', ∀ fuel, k + 1 ≤ fuel → driveHostAt eng answer n fuel h r cs = (.ok b w, cs', h') := by
+  obtain ⟨cs', he⟩ := hr_sound eng answer hr (k + 1) (Nat.le_refl _) cs
+  exact ⟨cs', fun fuel hf => driveHostAt_mono eng answer _ _ _ _ he fuel hf⟩
+
 /-- **The embedder's entry point** (`runMHost`, as `Session.runWith` runs a script): a computation that
 `HR`-runs at the call depth limit, with fuel for its host steps, ends there. -/
 theorem runMHost_of_hr {α : Type} (h : σ) (m : M α) (s : State) (cs : Conts) (b : α) (w : State) (h' : σ) (k : Nat)
