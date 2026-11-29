@@ -12,7 +12,7 @@ proves `U`'s postcondition gives the contract's (default: `exact`, as is; `simp_
 contracts is too costly to try by default). So no callee premise is
 restated: the obligation is proved where the facts are known (`Pre_frame`, `facts_apart`).
 
-This replaces `tools/react_commit/compose.py` and the generators built on it.
+It replaced the Python generators (`tools/react_commit`, `tools/gen_react_*.py`), now deleted.
 -/
 
 open Lean Meta Elab Command Term

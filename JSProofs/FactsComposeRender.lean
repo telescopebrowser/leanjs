@@ -14,8 +14,7 @@ import JSProofs.ReactBeginRoot
 import JSProofs.ReactUnitRoot
 import JSProofs.ReactWorkLoop
 
-/-! The render's callees composed in Lean (contract-style specs and `facts_compose`, replacing
-`tools/gen_react_*.py`): `useFiber` with `createWorkInProgress`; `reconcileChildFibersImpl` with `useFiber`;
+/-! The render's callees composed in Lean (contract-style specs and `facts_compose`): `useFiber` with `createWorkInProgress`; `reconcileChildFibersImpl` with `useFiber`;
 `reconcileChildFibers` with `reconcileChildFibersImpl`;
 `reconcileChildren` with `reconcileChildFibers`;
 the counter component with `useState`; `renderWithHooks` with the counter component;
