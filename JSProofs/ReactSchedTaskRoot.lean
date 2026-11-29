@@ -171,14 +171,14 @@ returns 0. -/
 theorem idle_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t tm : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId}
     {bdW bdL bdG : Binding} {R A fG : ObjId} {dG : FuncData}
-    {wl : F64} {cp : Value}
+    {wl : Value} {cp : Value}
     {sw se sc pw pe pc xw xe xc lw le lc cw ce cc tw te tc ne nc qe qc : Bool}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 100 ≤ s.fuel)
     (hcode : d.code = STRGen.scheduleTaskForRootDuringMicrotask_func) (hcls : d.isClassCtor = false)
     (hmode : d.thisMode = .strict)
     (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
     (hGW : bG[JSStr.ofString "workInProgressRoot"]? = some bdW) (hGWv : bdW.value = some .null)
-    (hGL : bG[JSStr.ofString "workInProgressRootRenderLanes"]? = some bdL) (hGLv : bdL.value = some (.num wl))
+    (hGL : bG[JSStr.ofString "workInProgressRootRenderLanes"]? = some bdL) (hGLv : bdL.value = some wl)
     (hGG : bG[JSStr.ofString "getNextLanes"]? = some bdG) (hGGv : bdG.value = some (.obj fG))
     (hGo : fG < s.heap.size) (hGk : (s.objEntry fG).kind = .func dG)
     (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRG : R ≠ fG)
