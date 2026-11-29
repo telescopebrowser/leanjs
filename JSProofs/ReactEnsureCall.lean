@@ -21,6 +21,39 @@ namespace ReactEnsureCall
 def fpEn (e : EnvId) : Footprint :=
   ⟨[(e, "mightHavePendingSyncWork"), (e, "didScheduleMicrotask")], [], true⟩
 
+/-- **The job the commit queues**: since `s`, the queue grew by one job, React's microtask callback `c` (a closure
+of the module `g`, its record `e` newer than `s`). What the follow-up job runs (`ReactIdleJob.microtask_idle`). -/
+def Queued (s w : State) (g : EnvId) : Prop :=
+  ∃ c e, w.jobs = s.jobs.push (.obj c, #[]) ∧ ReactSchedTask.Callback w c e g ∧ s.envs.size ≤ e
+
+/-- Kept by a later frame that queues nothing and leaves records as old as `s` (the callback's is newer). -/
+theorem queued_after {s w w' : State} {g : EnvId} {fp : Footprint} (hQ : Queued s w g) (hF : Frame fp w w')
+    (hj : fp.jobs = false) (hb : ∀ p ∈ fp.binds, p.1 < s.envs.size) : Queued s w' g := by
+  obtain ⟨c, e, hjobs, ⟨hc, dc, hk, h1, h2, h3, h4, he, hd⟩, hes⟩ := hQ
+  refine ⟨c, e, by rw [hF.jobs_eq hj, hjobs], ⟨Nat.lt_of_lt_of_le hc hF.heap_le, dc, by rw [kind_frame hF hc]; exact hk,
+    h1, h2, h3, h4, Nat.lt_of_lt_of_le he hF.envs_le, ?_⟩, hes⟩
+  rw [envEntry_frame hF he (List.all_eq_true.mpr fun p hp => by
+    have h1 := hb p hp
+    exact bne_iff_ne.mpr (fun h2 => by rw [h2] at h1; exact absurd h1 (Nat.not_lt.mpr hes)))]
+  exact hd
+
+/-- Read from an earlier start, the frame between queueing nothing. -/
+theorem queued_before {s0 s w : State} {g : EnvId} {fp : Footprint} (hF : Frame fp s0 s) (hj : fp.jobs = false)
+    (hQ : Queued s w g) : Queued s0 w g := by
+  obtain ⟨c, e, hjobs, hcb, hes⟩ := hQ
+  exact ⟨c, e, by rw [hjobs, hF.jobs_eq hj], hcb, Nat.le_trans hF.envs_le hes⟩
+
+/-- Kept by a write to a record older than `s`. -/
+theorem queued_setEnv {s w : State} {g i : EnvId} {ev : Env} (hQ : Queued s w g) (hi : i < s.envs.size) :
+    Queued s (w.setEnv i ev) g := by
+  obtain ⟨c, e, hjobs, ⟨hc, dc, hk, h1, h2, h3, h4, he, hd⟩, hes⟩ := hQ
+  have hie : i ≠ e := Nat.ne_of_lt (Nat.lt_of_lt_of_le hi hes)
+  refine ⟨c, e, by simpa [State.setEnv] using hjobs, ⟨by simpa using hc, dc, by simpa using hk, h1, h2, h3, h4,
+    by simpa [State.setEnv] using he, ?_⟩, hes⟩
+  rw [setEnv_envEntry_ne _ _ _ _ hie]; exact hd
+
+@[simp] theorem queued_restore {s w c : State} {g : EnvId} : Queued s (w.restore c) g ↔ Queued s w g := Iff.rfl
+
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
 
@@ -48,9 +81,9 @@ theorem en_call {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : 
     (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) :
     WP eng answer (n + 3) h (callImpl eng (.obj fo) t #[.obj R]) s fun v w h' =>
       v = .undefined ∧ Frame (fpEn d.env) s w ∧ s.fuel ≤ w.fuel + 60 ∧ h' = h ∧
-        ReactEnsureRoot.Scheduled w d.env oG R := by
+        ReactEnsureRoot.Scheduled w d.env oG R ∧ Queued s w d.env := by
   refine ReactEnsureRoot.call_scheduled (n := n + 2) (Q := fun w h' => Frame (fpEn d.env) s w ∧
-    s.fuel ≤ w.fuel + 60 ∧ h' = h ∧ ReactEnsureRoot.Scheduled w d.env oG R) hlt hk (by omega) hcode hcls hmode hG hGe
+    s.fuel ≤ w.fuel + 60 ∧ h' = h ∧ ReactEnsureRoot.Scheduled w d.env oG R ∧ Queued s w d.env) hlt hk (by omega) hcode hcls hmode hG hGe
     hGF hGFv hGL hGLv hGM hGMm hGMv hGD hGDm hGDv hGS hGSv hSo hSk hR hRk ?sir
   case sir =>
   intro w hF1 hSch1 hfu1
@@ -62,22 +95,31 @@ theorem en_call {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : 
     objEntry_frame hF1 ho (by simp [ReactEnsureRoot.fpS])
   refine wp_mono (ReactSchedTask.call_spec_h (n := n + 1) (h := h) (fo := fS) (d := dS) (t := .undefined) (s := w)
     (bG := bW) (oG := oG) (fM := fQ) (bM := bQ) (Q := fun x h' => Frame (fpEn d.env) s (x.restore s) ∧
-      s.fuel ≤ (x.restore s).fuel + 60 ∧ h' = h ∧ ReactEnsureRoot.Scheduled (x.restore s) d.env oG R)
+      s.fuel ≤ (x.restore s).fuel + 60 ∧ h' = h ∧ ReactEnsureRoot.Scheduled (x.restore s) d.env oG R ∧
+      Queued s (x.restore s) d.env)
     (heap_frame hF1 hSo) (by rw [hobj _ hSo]; exact hSk) (by omega) hScode hScls hSmode (by rw [hSenv]; exact hGw)
     (by rw [hSenv]; exact hW) hWQ hGQv (heap_frame hF1 hQo) (by rw [hobj _ hQo]; exact hQk)
     (by rw [hF1.realms_eq]; exact hP) ?qm) fun _ w' h' ⟨_, q⟩ => q
   case qm =>
   intro w2 hF2 hCb hfu2
   rw [hSenv] at hCb
+  have hCb0 := hCb
   obtain ⟨hclt, dc, hck, -⟩ := hCb
   have hQ1 : fQ < w.heap.size := heap_frame hF1 hQo
   refine wp_mono (QueueJob.call_spec_h (n := n + 1) (h := h) (fo := fQ) (c := w.heap.size) (bd := bQ) (fn := fn) (w := w2)
     (heap_frame hF2 hQ1) (by rw [objEntry_frame0 hF2 hQ1, hobj _ hQo]; exact hQk) hfn hq (by omega)
     ⟨hclt, by rw [hck]; trivial⟩) ?post
   case post =>
-  rintro _ w3 h3 ⟨hF3, hfu3, -, rfl⟩
+  rintro _ w3 h3 ⟨hF3, hfu3, hjobs3, rfl⟩
   have hG2 : d.env < w2.envs.size := envs_frame hF2 hGw
-  refine ⟨frame_restore ?fr s, by simp only [restore_restore, restore_fuel]; omega, rfl, ?sch⟩
+  refine ⟨frame_restore ?fr s, by simp only [restore_restore, restore_fuel]; omega, rfl, ?sch, ?qd⟩
+  case qd =>
+    simp only [restore_restore, queued_restore]
+    obtain ⟨_, dc', hk', h1, h2, h3, h4, he, hd⟩ := hCb0
+    refine ⟨w.heap.size, w.envs.size, ?_, ⟨heap_frame hF3 hclt, dc', by rw [kind_frame hF3 hclt]; exact hk',
+      h1, h2, h3, h4, envs_frame hF3 he, ?_⟩, hF1.envs_le⟩
+    · rw [hjobs3, hF2.jobs_eq rfl, hF1.jobs_eq rfl]
+    · rw [envEntry_frame hF3 he (by simp)]; exact hd
   case fr =>
     have := frame_trans (frame_trans hF1 hF2) hF3
     refine frame_restore ?_ _

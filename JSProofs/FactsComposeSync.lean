@@ -195,7 +195,7 @@ facts_compose work_render_fin {pX pA pQo pU pF pFa pH : ObjId} {lD : FuncData} {
          have hHIw : HI h' := by
            obtain ⟨⟨_, _, _, ⟨⟨_, ⟨⟨_, _, _, hh⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hP
            exact hh
-         exact ⟨frame_trans hP.2 hF0, Nat.le_trans hfu (Nat.add_le_add_left hkC _),
+         exact ⟨frame_trans hP.2.1 hF0, Nat.le_trans hfu (Nat.add_le_add_left hkC _),
            ⟨w, v, ctv, cpv, ⟨wL, e, _, Cn, F, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hPLL, hPX, frame_trans hFe hOwn⟩, hq0⟩, hHIw⟩
   | hEnsure := fun w3 w h1 hPC hHI1 hO hfw => by
       obtain ⟨ws, v, tvv, pvv, hRF, hpost⟩ := hPC

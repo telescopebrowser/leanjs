@@ -4,6 +4,7 @@ import JSProofs.ReactHostContainer
 import JSProofs.Rebase
 import JSProofs.ReactFacts
 import JSProofs.ReactEnsureRoot
+import JSProofs.ReactEnsureCall
 
 /-!
 # flushSpawnedWork for the click's commit (zippy docs/react-proofs.md)
@@ -141,7 +142,7 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hEn : ∀ w h1, Frame (FPA d.env gP FR) s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fEn) .undefined #[.obj FR]) w
         fun v w' h' => Frame fpE w w' ∧ Frame ((FPA d.env gP FR).union fpE) s w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1 ∧
-          ReactEnsureRoot.Scheduled w' d.env oG FR)
+          ReactEnsureRoot.Scheduled w' d.env oG FR ∧ ReactEnsureCall.Queued w w' d.env)
     (hfpE : ∀ p, p ∈ fpE.binds → p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "nestedUpdateCount",
       JSStr.ofString "rootWithNestedUpdates", JSStr.ofString "flushSyncWorkAcrossRoots_impl",
       JSStr.ofString "workInProgressRoot", JSStr.ofString "workInProgressRootRenderLanes",
@@ -152,7 +153,7 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
         fun v w' h' => Frame {} w w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1) :
     WP eng answer (n + 2) h (callImpl eng (.obj fo) t #[]) s fun v w h' =>
       v = .undefined ∧ s.fuel ≤ w.fuel + 6 * K + 400 ∧ h' = h ∧ Frame ((FPA d.env gP FR).union fpE) s w ∧
-        Done w d.env oG FR bFSR bEn fEn := by
+        Done w d.env oG FR bFSR bEn fEn ∧ ReactEnsureCall.Queued s w d.env := by
   apply wp_callGen FSPGen.flushSpawnedWork_eq (by decide) hlt hk (by omega) hcls hmode
     (by rw [hcode]; rfl) (by rw [hcode]; rfl) (ReactNoEffects.simple_spawned d hcode) (by rw [hcode]; rfl)
     (by rw [hcode]; rfl)
@@ -312,7 +313,7 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   obtain ⟨dEn, hEnk, hEnc1, hEnc2, hEnc3, hEnc4⟩ := hEnc
   refine ⟨by js_norm [CallableC, hlt4 fEn hEno, hob4 fEn (hlt3 fEn hEno), hob3 fEn (hlt2 fEn hEno), hob2 fEn hEno dEF, hEnk], ?_⟩
   refine wp_mono (hEn _ _ hFs4 (by omega)) ?_
-  rintro v5 w5 h5 ⟨hF5, hFs5, hfu5, rfl, hSch5⟩
+  rintro v5 w5 h5 ⟨hF5, hFs5, hfu5, rfl, hSch5, hQ5⟩
   have hfw5 : K + 50 ≤ w5.fuel := by omega
   have hE5 := envEntry_frame hF5 (e := s.envs.size) hS4
     (List.all_eq_true.mpr fun p hp => by have := (hfpE p hp).1; simp; exact Nat.ne_of_lt this)
@@ -356,7 +357,12 @@ theorem fsp_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   have hE6 := envEntry_frame0 hF6 (e := s.envs.size) (by simp; omega)
   have hS6 : s.envs.size < w6.envs.size := Nat.lt_of_lt_of_le (by simp; omega) hF6.envs_le
   js_until [] [hE6, hS6, hfw5, hE5, hd5, hb1, hb2, hb3, hS5, hGd5, hFRk5, hFRl5, hFS5, hlt5 FR hFR, hlt5 fFS hFSo, Std.HashMap.getElem?_modify, gNC, gNCm, gNCv, gRN, gRNm, gRNv, gFS, gFSv, hfw4, hE4, hEd4, hS4, hGd4, hob4 FR (hlt3 FR hFR), hob4 fEn (hlt3 fEn hEno), hob3 fEn (hlt2 fEn hEno), hob2 fEn hEno dEF, hlt4 FR hFR, hlt4 fEn hEno, hob3 FR (hlt2 FR hFR), hFRk2, hFRl2, gEn, gEnv, hfw3, hE3, hEd3, hS3, hGd3, hob3 FR (hlt2 FR hFR), hob3 R (hlt2 R hR), hob3 fPE (hlt2 fPE hPEo), hlt3 R hR, hlt3 FR hFR, hlt3 fPE hPEo, hob2 R hR dRF, hob2 fPE hPEo dPF, hFRk2, hFRl2, hlt2 R hR, hlt2 FR hFR, hob1 R hR, gIH, gIHv, gVE, gVEv, gTT, gTTm, gTTv, gPE, gPEv, hfw2, hE2, hEd2, hS2, hGd2, hFRk2, hFRl2, hob2 R hR dRF, hob2 fLP hLPo dLF, hlt2 R hR, hlt2 FR hFR, hlt2 fLP hLPo, gLB, gLBm, gLBv, gLP, gLPv, hfw1, hE1, hEd1, hS1, hGd1, hob1 R hR, hob1 FR hFR, hob1 fRel hRelo, hlt1 R hR, hlt1 FR hFR, hlt1 fRel hRelo, gER, gERm, gERv, gFW, gFWm, gFWv, gEL, gELv, gRE, gREv, gRel, gRelv, hR, hRk, hRs, hRf, hrs, hrf, hFR, hFRk, hFRl, e1, e1', e4, hG, hGe, gS, gSm, gSv, gVT, gVTm, gVTv, gRP, gRPv, hRPo, hRPk, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
-  refine ⟨by simp [bodyState, entryState] at hfu1 hfu2 hfu3 hfu4 hfu6 ⊢; omega, frame_restore (frame_then_empty ?_ hF6) s, ?done⟩
+  refine ⟨by simp [bodyState, entryState] at hfu1 hfu2 hfu3 hfu4 hfu6 ⊢; omega, frame_restore (frame_then_empty ?_ hF6) s, ?done, ?qd⟩
+  case qd =>
+    simp only [ReactEnsureCall.queued_restore]
+    refine ReactEnsureCall.queued_before hFs4 (by simp [FPA, FPS, Footprint.union])
+      (ReactEnsureCall.queued_after ?_ hF6 rfl (by simp))
+    repeat (first | exact hQ5 | refine ReactEnsureCall.queued_setEnv ?_ (by first | exact hGd4 | exact hS4))
   case done =>
     obtain ⟨bS, hS1, hS2⟩ := hSch5
     have hd6 := envEntry_frame0 hF6 (e := d.env) (by simp; omega)

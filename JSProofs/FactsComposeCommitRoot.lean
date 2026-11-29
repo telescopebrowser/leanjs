@@ -36,7 +36,7 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
     (fpSP := (ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env))
     (Q3 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
       ReactSpawned.Done w d.env oG FR bFSR bEn fEn ∧ PropIs w FR (JSStr.ofString "current") (.obj R) ∧
-      PropIs w RSI (JSStr.ofString "T") tv ∧ PropIs w RDSI (JSStr.ofString "p") pv)
+      PropIs w RSI (JSStr.ofString "T") tv ∧ PropIs w RDSI (JSStr.ofString "p") pv ∧ ReactEnsureCall.Queued s w d.env)
   | hMf => ReactMarkFinished.mrf_spec (EA := EA) (XA := XA) by
       rintro v w' h' ⟨-, hpl, hF, hfu, rfl⟩
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, rfl, ⟨_, _, _, hpl⟩⟩
@@ -66,8 +66,8 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
   | hSPf => ReactSpawned.fsp_comp (FR := FR) (oG := oG) (gP := gP) (bFSR := bFSR) (bEn := bEn) (fEn := fEn)
       with u_d.env = d.env by
       have he := hob.get.2
-      rintro v w' h' ⟨-, hfu, rfl, hF, hD⟩
-      rw [he] at hF hD
+      rintro v w' h' ⟨-, hfu, rfl, hF, hD, hQ⟩
+      rw [he] at hF hD hQ
       -- (`root.current` through the spawned work, which writes the root's `pooledCacheLanes` only)
       have hQ2 := ‹(∃ w0 : State, _) ∧ _›
       obtain ⟨-, -, ⟨ce, cc, hcur⟩, ⟨te, tc, hT⟩, ⟨pe, pc, hP⟩⟩ := hQ2
@@ -76,6 +76,9 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
         intro o k v e c h hk
         rw [props_frame hF (lt_of_props_ne_none (by rw [h]; simp)) (by simp [Footprint.union, ReactSpawned.FPA, ReactSpawned.FPS, ReactEnsureCall.fpEn, hk])]; exact h
       exact ⟨frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hD,
-        ⟨ce, cc, fp hcur (by decide)⟩, ⟨te, tc, fp hT (by decide)⟩, ⟨pe, pc, fp hP (by decide)⟩⟩
+        ⟨ce, cc, fp hcur (by decide)⟩, ⟨te, tc, fp hT (by decide)⟩, ⟨pe, pc, fp hP (by decide)⟩,
+        ReactEnsureCall.queued_before ‹Frame _ s _› (by first | rfl | simp [Footprint.union, ReactCommitRootFn.FPC,
+          ReactMarkFinished.FPM, ReactBeforeMutation.FB, ReactFlushMutation.FPRE, ReactCommitRoot.F0,
+          ReactFlushLayout.FPL]) hQ⟩
 
 end ReactCommitRootFn
