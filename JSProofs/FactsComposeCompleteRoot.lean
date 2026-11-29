@@ -14,7 +14,7 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
     (lanes := .num (F64.fin false 4503599627370496 (-51))) (re := .null)
     (sl := .num (F64.fin false 0 (-1074))) (ul := .num (F64.fin false 0 (-1074))) (srl := .num (F64.fin false 0 (-1074)))
     (P := fun w h => (∃ w0, ((∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-        ReactSpawned.Done w0 d.env oG FR bFSR bEn fEn) ∧ Frame {} w0 w) ∧
+        ReactSpawned.Done w0 d.env oG FR bFSR bEn fEn ∧ PropIs w0 FR (JSStr.ofString "current") (.obj A)) ∧ Frame {} w0 w) ∧
       Frame ((FPE d.env FR).union
         ((((((ReactCommitRootFn.FPC d.env FR RSI RDSI).union (ReactMarkFinished.FPM FR EA XA)).union
           (ReactBeforeMutation.FB d.env)).union
@@ -44,7 +44,7 @@ facts_compose crw_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
     (x4 := .num (F64.fin false 0 (-1074))) (x5 := .num (F64.fin false 0 (-1074))) (x6 := .num (F64.fin false 0 (-1074)))
     (P := fun w h => (∃ s1 w0, Frame ⟨[], [(FR, .str (JSStr.ofString "timeoutHandle"))], false⟩ s s1 ∧
         ((∃ w1, ((∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-          ReactSpawned.Done w1 d.env oG FR bFSR bEn fEn) ∧ Frame {} w1 w0) ∧
+          ReactSpawned.Done w1 d.env oG FR bFSR bEn fEn ∧ PropIs w1 FR (JSStr.ofString "current") (.obj A)) ∧ Frame {} w1 w0) ∧
           Frame ((FPE d.env FR).union ((((((ReactCommitRootFn.FPC d.env FR RSI RDSI).union (ReactMarkFinished.FPM FR EA XA)).union
           (ReactBeforeMutation.FB d.env)).union
           (((ReactFlushMutation.FPRE d.env RSI RDSI).union ((ReactCommitRoot.F0 d.env).union

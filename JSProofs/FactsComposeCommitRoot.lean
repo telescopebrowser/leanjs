@@ -28,13 +28,13 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
     (Q1 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
       BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 4503599627370496 (-51))) ∧
       BindIs w d.env (JSStr.ofString "executionContext") (.num ec) ∧ PropIs w RSI (JSStr.ofString "T") tv ∧
-      PropIs w RDSI (JSStr.ofString "p") pv)
+      PropIs w RDSI (JSStr.ofString "p") pv ∧ PropIs w FR (JSStr.ofString "current") (.obj R))
     (fpLE := ReactFlushLayout.FPL d.env RSI RDSI)
     (Q2 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-      BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 6755399441055744 (-51))))
+      BindIs w d.env (JSStr.ofString "pendingEffectsStatus") (.num (F64.fin false 6755399441055744 (-51))) ∧ PropIs w FR (JSStr.ofString "current") (.obj R))
     (fpSP := (ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env))
     (Q3 := fun w h => (∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-      ReactSpawned.Done w d.env oG FR bFSR bEn fEn)
+      ReactSpawned.Done w d.env oG FR bFSR bEn fEn ∧ PropIs w FR (JSStr.ofString "current") (.obj R))
   | hMf => ReactMarkFinished.mrf_spec (EA := EA) (XA := XA) by
       rintro v w' h' ⟨-, hpl, hF, hfu, rfl⟩
       exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, rfl, ⟨_, _, _, hpl⟩⟩
@@ -48,19 +48,27 @@ facts_compose cmr_comp {EA XA dom : ObjId} {kP : JSStr} {R1 R2 : State → σ �
   | hMEf => ReactFlushMutation.fme_comp (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (FR := FR) (R := R) (RSI := RSI)
       (RDSI := RDSI) (ec := ec) (tv := tv) (pv := pv) with u_d.env = d.env by
       have he := hob.get.2
-      rintro v w' h' ⟨-, hfu, hPC, -, hF, hst2, hec2, hT2, hp2⟩
+      rintro v w' h' ⟨-, hfu, hPC, -, hF, hst2, hec2, hT2, hp2, hcur2⟩
       rw [he] at hF hst2 hec2
-      exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, hPC, hst2, hec2, hT2, hp2⟩
+      exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, hPC, hst2, hec2, hT2, hp2, hcur2⟩
   | hLEf => ReactFlushLayout.fle_comp (R := R) (RSI := RSI) (RDSI := RDSI) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hF, rfl, hst3⟩
       rw [he] at hF hst3
-      exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hst3⟩
+      -- (`root.current` through the layout pass, which writes `T` and `p` only)
+      have hQ1 := ‹(∃ w0 : State, _) ∧ _›
+      obtain ⟨-, -, -, -, -, ce, cc, hcur⟩ := hQ1
+      exact ⟨hF, frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hst3,
+        ce, cc, by rw [props_frame hF (lt_of_props_ne_none (by rw [hcur]; simp)) (by simp [ReactFlushLayout.FPL])]; exact hcur⟩
   | hSPf => ReactSpawned.fsp_comp (FR := FR) (oG := oG) (gP := gP) (bFSR := bFSR) (bEn := bEn) (fEn := fEn)
       with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, rfl, hF, hD⟩
       rw [he] at hF hD
-      exact ⟨frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hD⟩
+      -- (`root.current` through the spawned work, which writes the root's `pooledCacheLanes` only)
+      have hQ2 := ‹(∃ w0 : State, _) ∧ _›
+      obtain ⟨-, -, ce, cc, hcur⟩ := hQ2
+      exact ⟨frame_trans ‹Frame _ s _› hF, by omega, (‹(∃ w0 : State, _) ∧ _›).1, hD,
+        ce, cc, by rw [props_frame hF (lt_of_props_ne_none (by rw [hcur]; simp)) (by simp [Footprint.union, ReactSpawned.FPA, ReactSpawned.FPS, ReactEnsureCall.fpEn])]; exact hcur⟩
 
 end ReactCommitRootFn

@@ -24,6 +24,18 @@ partial def walk (es : List Expr) (acc : Array Expr) (fin : Option Expr) (k : Ar
     let e := e.headBeta
     if e.isAppOfArity ``Logic.Frame 3 || e.isAppOfArity ``Logic.Facts.holds 2 then
       if e.hasLooseBVars then walk rest acc fin k fuel else walk rest (acc.push e) fin k fuel
+    else if e.isAppOfArity `ReactFacts.PropIs 4 && !e.hasLooseBVars then
+      -- (a property a post states as `PropIs w o k v`: the fact `propP o k (∃ e c, · = some (.data v true e c))`)
+      let w := e.getArg! 0; let o := e.getArg! 1; let key := e.getArg! 2; let v := e.getArg! 3
+      let P ← withLocalDeclD `r (← mkAppM ``Option #[mkConst ``ES.Property]) fun r => do
+        let body ← withLocalDeclD `e (mkConst ``Bool) fun e1 => withLocalDeclD `c (mkConst ``Bool) fun c1 => do
+          let d := mkAppN (mkConst ``ES.Property.data) #[v, mkConst ``Bool.true, e1, c1]
+          let eq ← mkEq r (← mkAppM ``Option.some #[d])
+          mkAppM ``Exists #[← mkLambdaFVars #[e1] (← mkAppM ``Exists #[← mkLambdaFVars #[c1] eq])]
+        mkLambdaFVars #[r] body
+      let f := mkApp3 (mkConst ``Logic.Fact.propP) o (← mkAppM ``ES.PropKey.str #[key]) P
+      let L ← mkListLit (mkConst ``Logic.Fact) [f]
+      walk rest (acc.push (mkApp2 (mkConst ``Logic.Facts.holds) L w)) fin k fuel
     else if e.isAppOfArity ``And 2 then walk (e.appFn!.appArg! :: e.appArg! :: rest) acc fin k fuel
     else if e.isAppOfArity ``Exists 2 then walk (e.appArg! :: rest) acc fin k fuel
     else if e.isAppOf ``Logic.WP then
