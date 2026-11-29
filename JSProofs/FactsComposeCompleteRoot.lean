@@ -9,12 +9,13 @@ namespace ReactCommitEntry
 open ES Logic ReactFacts
 
 facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State → σ → Prop} {gP : EnvId}
-    {bFSR bEn : Binding} {fEn : ObjId} := cpr_spec
+    {bFSR bEn : Binding} {fEn : ObjId} {itv ipv : Value} := cpr_spec
     (n := n + 10) (K := 29400)
     (lanes := .num (F64.fin false 4503599627370496 (-51))) (re := .null)
     (sl := .num (F64.fin false 0 (-1074))) (ul := .num (F64.fin false 0 (-1074))) (srl := .num (F64.fin false 0 (-1074)))
     (P := fun w h => (∃ w0, ((∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-        ReactSpawned.Done w0 d.env oG FR bFSR bEn fEn ∧ PropIs w0 FR (JSStr.ofString "current") (.obj A)) ∧ Frame {} w0 w) ∧
+        ReactSpawned.Done w0 d.env oG FR bFSR bEn fEn ∧ PropIs w0 FR (JSStr.ofString "current") (.obj A) ∧
+          PropIs w0 RSI (JSStr.ofString "T") itv ∧ PropIs w0 RDSI (JSStr.ofString "p") ipv) ∧ Frame {} w0 w) ∧
       Frame ((FPE d.env FR).union
         ((((((ReactCommitRootFn.FPC d.env FR RSI RDSI).union (ReactMarkFinished.FPM FR EA XA)).union
           (ReactBeforeMutation.FB d.env)).union
@@ -30,7 +31,7 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
       exact ⟨hF, by omega, rfl⟩
   | hCMf => ReactCommitRootFn.cmr_comp (EA := EA) (XA := XA) (dom := dom) (kP := kP) (R1 := R1) (R2 := R2)
       (gP := gP) (bFSR := bFSR) (bEn := bEn) (fEn := fEn) (RSI := RSI) (RDSI := RDSI) (oG := oG)
-      (R := A) with u_d.env = d.env by
+      (R := A) (tv := itv) (pv := ipv) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, hP, hFc⟩
       rw [he] at hP hFc
@@ -39,12 +40,13 @@ facts_compose cpr_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
 facts_form crw_spec
 
 facts_compose crw_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State → σ → Prop} {gP : EnvId}
-    {bFSR bEn : Binding} {fEn : ObjId} := crw_spec
+    {bFSR bEn : Binding} {fEn : ObjId} {itv ipv : Value} := crw_spec
     (n := n + 11) (K := 59400) (x1 := .null)
     (x4 := .num (F64.fin false 0 (-1074))) (x5 := .num (F64.fin false 0 (-1074))) (x6 := .num (F64.fin false 0 (-1074)))
     (P := fun w h => (∃ s1 w0, Frame ⟨[], [(FR, .str (JSStr.ofString "timeoutHandle"))], false⟩ s s1 ∧
         ((∃ w1, ((∃ w0 : State, (∃ w0 h0, R1 w0 h0) ∧ (∃ w0, R2 w0 h) ∧ HI h) ∧
-          ReactSpawned.Done w1 d.env oG FR bFSR bEn fEn ∧ PropIs w1 FR (JSStr.ofString "current") (.obj A)) ∧ Frame {} w1 w0) ∧
+          ReactSpawned.Done w1 d.env oG FR bFSR bEn fEn ∧ PropIs w1 FR (JSStr.ofString "current") (.obj A) ∧
+          PropIs w1 RSI (JSStr.ofString "T") itv ∧ PropIs w1 RDSI (JSStr.ofString "p") ipv) ∧ Frame {} w1 w0) ∧
           Frame ((FPE d.env FR).union ((((((ReactCommitRootFn.FPC d.env FR RSI RDSI).union (ReactMarkFinished.FPM FR EA XA)).union
           (ReactBeforeMutation.FB d.env)).union
           (((ReactFlushMutation.FPRE d.env RSI RDSI).union ((ReactCommitRoot.F0 d.env).union
@@ -64,7 +66,7 @@ facts_compose crw_comp {EA XA dom RSI RDSI : ObjId} {kP : JSStr} {R1 R2 : State 
               (d.env, JSStr.ofString "_enabled")], [(FR, .str (JSStr.ofString "current"))], false⟩)).union
           (ReactFlushLayout.FPL d.env RSI RDSI)).union
           ((ReactSpawned.FPA d.env gP FR).union (ReactEnsureCall.fpEn d.env)))).union {})) s w)
-  | hCRf => cpr_comp (EA := EA) (XA := XA) (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (gP := gP) (bFSR := bFSR)
+  | hCRf => cpr_comp (EA := EA) (XA := XA) (dom := dom) (kP := kP) (R1 := R1) (R2 := R2) (gP := gP) (itv := itv) (ipv := ipv) (bFSR := bFSR)
       (bEn := bEn) (fEn := fEn) (RSI := RSI) (RDSI := RDSI) (oG := oG) with u_d.env = d.env by
       have he := hob.get.2
       rintro v w' h' ⟨-, hfu, w0, hPc, hF0⟩
