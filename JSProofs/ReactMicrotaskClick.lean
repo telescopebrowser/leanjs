@@ -844,8 +844,8 @@ theorem microtask_click {eng : Engine} {σ : Type} {answer : HostAnswer σ} {HI 
     (hPfn : (s.objEntry PfP).props.get? (.str "now") = some (.data (.obj fPN) pfw pfe pfc))
     (hPNo : fPN < s.heap.size)
     (hPNk : (s.objEntry fPN).kind = .builtin bPN)
-    (hClock : ∀ w, Frame (ReactProcessRoot.fpA d.env) s w →
-      SchedulerNow.HostReads eng answer HI (m + 1) fPN (.obj Pf) #[] (.num tm) w 5)
+    (hClock : (Logic.Fact.closed (ReactProcessRoot.fpA d.env) fun w =>
+      SchedulerNow.HostReads eng answer HI (m + 1) fPN (.obj Pf) #[] (.num tm) w 5).holds s)
     (hR : R < s.heap.size)
     (hRk : (s.objEntry R).kind.isPlain = true)
     (hRA : R ≠ A)
