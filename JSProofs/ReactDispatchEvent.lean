@@ -44,6 +44,7 @@ set_option maxHeartbeats 8000000 in
 theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdN bdB bdP bdC : Binding}
     {fB fP fC : ObjId} {dn fl ct ne tI : Value} {K : Nat} {fpP : Footprint} {P : State → σ → Prop}
+    {HI : σ → Prop}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 3 * K + 100 ≤ s.fuel)
     (hcode : d.code = DEVGen.dispatchEvent_func) (hcls : d.isClassCtor = false) (hmode : d.thisMode = .strict)
     (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
@@ -55,17 +56,19 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hPo : fP < s.heap.size) (hPc : ∃ dd, (s.objEntry fP).kind = .func dd)
     (hCo : fC < s.heap.size) (hCc : ∃ dd, (s.objEntry fC).kind = .func dd)
     -- (`findInstanceBlockingEvent(nativeEvent)`: nothing blocks; the target's fiber left in `return_targetInst`)
-    (hB : ∀ w h1, Frame {} s w → K ≤ w.fuel →
+    (hHI : HI h)
+    (hB : ∀ w h1, HI h1 → Frame {} s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fB) .undefined #[ne]) w fun v w' h' =>
-        v = .null ∧ Frame (fpB d.env) w w' ∧ w.fuel ≤ w'.fuel + K ∧ BindIs w' d.env (JSStr.ofString "return_targetInst") tI)
+        v = .null ∧ Frame (fpB d.env) w w' ∧ w.fuel ≤ w'.fuel + K ∧ BindIs w' d.env (JSStr.ofString "return_targetInst") tI ∧
+          HI h')
     -- (`dispatchEventForPluginEventSystem(…, return_targetInst, targetContainer)`)
-    (hP : ∀ w h1, Frame (fpB d.env) s w → K ≤ w.fuel →
+    (hP : ∀ w h1, HI h1 → Frame (fpB d.env) s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fP) .undefined #[dn, fl, ne, tI, ct]) w fun v w' h' =>
         Frame fpP w w' ∧ w.fuel ≤ w'.fuel + K ∧ P w' h')
     (hfpP : ∀ p ∈ fpP.binds, p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "clearIfContinuousEvent"]))
     (hfpPp : ∀ p ∈ fpP.props, p.1 ≠ fC)
     -- (`clearIfContinuousEvent(domEventName, nativeEvent)`: a click is not continuous)
-    (hC : ∀ w h1, K ≤ w.fuel →
+    (hC : ∀ w h1, Frame ((fpB d.env).union fpP) s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fC) .undefined #[dn, ne]) w fun v w' h' =>
         Frame {} w w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1) :
     WP eng answer (n + 2) h (callImpl eng (.obj fo) t #[dn, fl, ct, ne]) s fun v w h' =>
@@ -90,10 +93,10 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   js_until [] [e1, e1', e4, hG, hGe, hGN, hGNv, hGB, hGBv, hBo, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   -- (`findInstanceBlockingEvent(nativeEvent)`)
   refine ⟨by js_norm [CallableC, hBo, hBk], ?_⟩
-  refine wp_mono (hB _ _ ?fr1 ?fu1) ?_
+  refine wp_mono (hB _ _ hHI ?fr1 ?fu1) ?_
   case fu1 => simp; omega
   case fr1 => frame_go' []
-  rintro v1 w1 h1 ⟨rfl, hF1, hfu1, hT1⟩
+  rintro v1 w1 h1 ⟨rfl, hF1, hfu1, hT1, hHI1⟩
   have hfw1 : 2 * K + 50 ≤ w1.fuel := by simp at hfu1; omega
   have hS1 : s.envs.size < w1.envs.size := Nat.lt_of_lt_of_le (by simp) hF1.envs_le
   have hGd1 : d.env < w1.envs.size := Nat.lt_trans hG hS1
@@ -114,7 +117,7 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     FDI.fdiCtx, Sem.inner]
   -- (`dispatchEventForPluginEventSystem(…)`)
   refine ⟨by js_norm [CallableC, hP1, hPk1], ?_⟩
-  refine wp_mono (hP _ _ ?fr2 ?fu2) ?_
+  refine wp_mono (hP _ _ hHI1 ?fr2 ?fu2) ?_
   case fu2 => simp; omega
   case fr2 => unfold fpB; frame_go' [fpB]
   rintro v2 w2 h2 ⟨hF2, hfu2, hP2⟩
@@ -131,7 +134,8 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   js_until [] [hfw2, hS2, hGd2, hE2, hd2, bC2, bC, hGC, hGCv, hC2, hCk2, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   -- (`clearIfContinuousEvent(domEventName, nativeEvent)`)
   refine ⟨by js_norm [CallableC, hC2, hCk2], ?_⟩
-  refine wp_mono (hC _ _ (by first | omega | (simp; omega) | (simp at hfu2 ⊢; omega))) ?_
+  refine wp_mono (hC _ _ (frame_trans (fp1 := fpB d.env) ?preC hF2) (by first | omega | (simp; omega) | (simp at hfu2 ⊢; omega))) ?_
+  case preC => unfold fpB; frame_go' [fpB]
   rintro v3 w3 h3 ⟨hF3, hfu3, rfl⟩
   js_until [] [FDI.fdiCtx, Sem.inner]
   refine ⟨by simp at hfu1 hfu2 hfu3 ⊢; omega, ?fr, w2, hP2, frame_restore hF3 s⟩

@@ -45,7 +45,7 @@ set_option maxRecDepth 40000 in
 set_option maxHeartbeats 8000000 in
 theorem bu_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdT bdQ : Binding}
-    {F : ObjId} {rv : Value} {K : Nat} {fpF : Footprint} {R : State → σ → Prop}
+    {F : ObjId} {rv : Value} {K : Nat} {fpF : Footprint} {R : State → σ → Prop} {HI : σ → Prop}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : K + 60 ≤ s.fuel)
     (hcode : d.code = BUGen.fn2_func) (hcls : d.isClassCtor = false) (hmode : d.thisMode = .strict)
     (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
@@ -54,7 +54,8 @@ theorem bu_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : 
     (hGT : bG[JSStr.ofString "restoreTarget"]? = some bdT) (hGTv : bdT.value = some .null)
     (hGQ : bG[JSStr.ofString "restoreQueue"]? = some bdQ) (hGQv : bdQ.value = some .null)
     (hFo : F < s.heap.size) (hFc : ∃ dd, (s.objEntry F).kind = .func dd)
-    (hF : ∀ w h1, Frame (fpI d.env) s w → K ≤ w.fuel →
+    (hHI : HI h)
+    (hF : ∀ w h1, HI h1 → Frame (fpI d.env) s w → K ≤ w.fuel →
       BindIs w d.env (JSStr.ofString "isInsideEventHandler") (.bool true) →
       WP eng answer (n + 1) h1 (callImpl eng (.obj F) .undefined #[.undefined]) w fun v w' h' =>
         v = rv ∧ Frame fpF w w' ∧ w.fuel ≤ w'.fuel + K ∧ R w' h')
@@ -79,7 +80,7 @@ theorem bu_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : 
   simp only [BUGen.fn2]
   js_until [] [e1, e1', e4, hG, hGe, hGI, hGIv, hGIm, hGT, hGTv, hGQ, hGQv, hFo, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   refine ⟨by js_norm [CallableC, hFo, hFk], ?_⟩
-  refine wp_mono (hF _ _ ?fr ?fu ?bi) ?_
+  refine wp_mono (hF _ _ hHI ?fr ?fu ?bi) ?_
   case fu => simp; omega
   case fr => unfold fpI; frame_go' [hG, hGe, e1, e1']
   case bi => exact BindIs.setEnv_assign (bm := bG) (o := oG) (by simp; omega) (by first | rfl | (simp only [js_simp, e1', e1, e4, false_and, ↓reduceIte]) | simp [js_simp, e1', e1, e4]) (by simp [declLike_withBindings', hGe]) hGI hGIm

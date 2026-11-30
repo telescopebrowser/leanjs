@@ -93,6 +93,37 @@ theorem OnClickOf.frame {fp : Footprint} {s w : State} {g : EnvId} {X H : ObjId}
       Nat.lt_of_lt_of_le hPr hF.heap_le, by rw [eo _ hX]; exact hs, by rw [eo _ hB]; exact hBp,
       by rw [eo _ hPr]; exact hon, by rw [eo _ hPr]; exact hdis, dH, by rw [eo _ hH]; exact hdH⟩⟩
 
+/-- `OnClickOf` through a frame whose property writes avoid the properties it reads: `tag`, `stateNode`, `onClick`,
+`disabled` and React's props key, `kP` here. -/
+theorem OnClickOf.frame' {fp : Footprint} {s w : State} {g : EnvId} {X H : ObjId} {kP : JSStr}
+    (hO : OnClickOf s g X H) (hF : Frame fp s w) (hg : g < s.envs.size)
+    (hk : (g, JSStr.ofString "internalPropsKey") ∉ fp.binds)
+    (hKP : BindIs s g (JSStr.ofString "internalPropsKey") (.str kP))
+    (hp : ∀ p ∈ fp.props, p.2 ≠ .str "tag" ∧ p.2 ≠ .str "stateNode" ∧ p.2 ≠ .str "onClick" ∧
+      p.2 ≠ .str "disabled" ∧ p.2 ≠ .str kP) : OnClickOf w g X H := by
+  have pr : ∀ o (k : JSStr), o < s.heap.size → (∀ p ∈ fp.props, p.2 ≠ .str k) →
+      (w.objEntry o).props.get? (.str k) = (s.objEntry o).props.get? (.str k) := fun o k ho hn =>
+    props_frame hF ho (by
+      cases hc : fp.props.contains (o, .str k)
+      · rfl
+      · exact absurd rfl (hn _ (List.contains_iff_mem.mp hc)))
+  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨B, Pr, kP', a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
+    dH, hdH⟩⟩ := hO
+  have ek : kP' = kP := by
+    obtain ⟨bm, o, bd, hd, hb, hv, -⟩ := hK
+    obtain ⟨bm', o', bd', hd', hb', hv', -⟩ := hKP
+    rw [hd] at hd'; simp only [Option.some.injEq, Prod.mk.injEq] at hd'; obtain ⟨rfl, rfl⟩ := hd'
+    rw [hb] at hb'; simp only [Option.some.injEq] at hb'; subst hb'
+    rw [hv] at hv'; simpa using hv'
+  subst ek
+  refine ⟨⟨Nat.lt_of_lt_of_le hX hF.heap_le, Nat.lt_of_lt_of_le hH hF.heap_le⟩,
+    ⟨a0, b0, c0, by rw [pr _ _ hX (fun p hm => (hp p hm).1)]; exact ht⟩,
+    ⟨B, Pr, kP', a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
+      Nat.lt_of_lt_of_le hPr hF.heap_le, by rw [pr _ _ hX (fun p hm => (hp p hm).2.1)]; exact hs,
+      by rw [pr _ _ hB (fun p hm => (hp p hm).2.2.2.2)]; exact hBp,
+      by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2.1)]; exact hon,
+      by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2.2.1)]; exact hdis, dH, by rw [kind_frame hF hH]; exact hdH⟩⟩
+
 end
 
 end ReactClickContract
