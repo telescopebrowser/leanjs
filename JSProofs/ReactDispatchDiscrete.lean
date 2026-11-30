@@ -43,7 +43,7 @@ set_option maxHeartbeats 8000000 in
 theorem dde_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdT bdD bdE : Binding}
     {RSI RDSI fE : ObjId} {tv pv dn fl ct ne : Value} {te tc pe pc : Bool} {K : Nat}
-    {fpE : Footprint} {P : State → σ → Prop}
+    {fpE : Footprint} {P : State → σ → Prop} {HI : σ → Prop}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : K + 100 ≤ s.fuel)
     (hcode : d.code = DDEGen.dispatchDiscreteEvent_func) (hcls : d.isClassCtor = false) (hmode : d.thisMode = .strict)
     (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
@@ -56,7 +56,8 @@ theorem dde_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hRDSIp : (s.objEntry RDSI).props.get? (.str (JSStr.ofString "p")) = some (.data pv true pe pc))
     (hEo : fE < s.heap.size) (hEc : ∃ dd, (s.objEntry fE).kind = .func dd)
     (dTD : RSI ≠ RDSI) (dTE : RSI ≠ fE) (dDE : RDSI ≠ fE)
-    (hD : ∀ w h1, Frame (FPD RSI RDSI) s w → K ≤ w.fuel →
+    (hHI : HI h)
+    (hD : ∀ w h1, HI h1 → Frame (FPD RSI RDSI) s w → K ≤ w.fuel →
       PropIs w RSI (JSStr.ofString "T") .null →
       PropIs w RDSI (JSStr.ofString "p") (.num (F64.fin false 4503599627370496 (-51))) →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fE) .undefined #[dn, fl, ct, ne]) w fun v w' h' =>
@@ -86,7 +87,7 @@ theorem dde_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   js_until [] [e1, e1', e4, hG, hGe, hGT, hGTv, hGD, hGDv, hGE, hGEv, hRSI, hRSIk, hRSIt, hRDSI, hRDSIk, hRDSIp, hEo,
     dTD, Ne.symm dTD, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   refine ⟨by js_norm [CallableC, hEo, hEk, dTE, Ne.symm dTE, dDE, Ne.symm dDE], ?_⟩
-  refine wp_mono (hD _ _ ?fr ?fu ?pT0 ?pP0) ?_
+  refine wp_mono (hD _ _ hHI ?fr ?fu ?pT0 ?pP0) ?_
   case fu => simp; omega
   case pT0 =>
     refine ⟨te, tc, ?_⟩

@@ -74,6 +74,7 @@ theorem dep_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
       BindIs w s.envs.size (JSStr.ofString "eventSystemFlags") (.num fl) →
       BindIs w s.envs.size (JSStr.ofString "nativeEvent") ne →
       BindIs w s.envs.size (JSStr.ofString "targetContainer") (.obj Ctn) →
+      (∃ bm, Scope.declLike? (w.envEntry s.envs.size) = some (bm, some d.env)) → s.envs.size < w.envs.size →
       WP eng answer n h1 (callImpl eng (.obj fB) .undefined #[.obj F]) w fun v w' h' =>
         Frame fp w w' ∧ w.fuel ≤ w'.fuel + K ∧ R w' h') :
     WP eng answer (n + 1) h (callImpl eng (.obj fo) t
@@ -101,7 +102,7 @@ theorem dep_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     repeat (first | (refine wp_labeled ?_) | (refine wp_forEver ?_) | (refine wp_trueTest ?_) | (rw [if_neg Bool.false_ne_true]) | (refine wp_funcExpr ⟨rfl, rfl, rfl, rfl, rfl⟩ (by first | (simp only [js_simp]; exact hFP) | (simp only [js_simp, State.curRealm, bodyState, entryState, State.setEnv, State.withFuel] at hFP ⊢; exact hFP) | (simp [State.curRealm, bodyState, entryState] at hFP ⊢; exact hFP)) ?_) | js_go | js_norm [beq_self_eq_true, e1, e1', e4, hG, hGe, hGB, hGBv, hBo, hBk, hX, hXk, hXt, hXr, hC, hCk, hCt, hCr, hRt, hRtk, hRtt, hRts, hSN, hSNk, hSNc, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner] | js_split)
   all_goals
     refine ⟨by js_norm [CallableC, closState_objEntry_lt, hBo, hBk, hBo2], ?_⟩
-    refine wp_mono (hBU _ _ _ _ ?fr (by simp only [js_simp]; omega) (by first | (simp only [js_simp]; done) | (simp only [js_simp]; omega)) (closState_kind _ _ _ _) rfl rfl ?b1 ?b2 ?b3 ?b4 ?b5) ?post
+    refine wp_mono (hBU _ _ _ _ ?fr (by simp only [js_simp]; omega) (by first | (simp only [js_simp]; done) | (simp only [js_simp]; omega)) (closState_kind _ _ _ _) rfl rfl ?b1 ?b2 ?b3 ?b4 ?b5 ?bo (by simp [js_simp])) ?post
     case fr =>
       refine frame_extend (fp2 := {}) ?_ (frame_closState _ _ _ _) rfl rfl (fun _ => rfl)
       frame_go' [e1, e1', e4, hG]
@@ -110,6 +111,7 @@ theorem dep_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     case b3 => simp (config := {decide := true}) [BindIs, js_simp, Std.HashMap.getElem?_modify, Std.HashMap.getElem?_insert, Std.HashMap.getElem_modify, Std.HashMap.getElem_insert]
     case b4 => simp (config := {decide := true}) [BindIs, js_simp, Std.HashMap.getElem?_modify, Std.HashMap.getElem?_insert, Std.HashMap.getElem_modify, Std.HashMap.getElem_insert]
     case b5 => simp (config := {decide := true}) [BindIs, js_simp, Std.HashMap.getElem?_modify, Std.HashMap.getElem?_insert, Std.HashMap.getElem_modify, Std.HashMap.getElem_insert]
+    case bo => exact ⟨_, by first | rfl | (simp only [js_simp]; done) | (simp only [js_simp]; rfl) | (simp only [js_simp, Option.some.injEq, Prod.mk.injEq]; exact ⟨rfl, trivial⟩)⟩
     case post =>
       rintro v2 w2 h2 ⟨hF2, hfu2, hR2⟩
       js [FDI.fdiCtx, Sem.inner]

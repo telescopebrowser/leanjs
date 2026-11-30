@@ -35,7 +35,7 @@ own fact `Q` on the host), then `findInstanceBlockingTarget(B)` (contract `hB`, 
 theorem fibe_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdT bdB : Binding}
     {fT fB B : ObjId} {ne rv : Value} {K : Nat} {fp : Footprint}
-    {Q : σ → Prop} {R : State → σ → Prop}
+    {Q : σ → Prop} {R : State → σ → Prop} {HI : σ → Prop}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 2 * K + 20 ≤ s.fuel)
     (hcode : d.code = FIBEGen.findInstanceBlockingEvent_func) (hcls : d.isClassCtor = false)
     (hmode : d.thisMode = .strict)
@@ -44,7 +44,8 @@ theorem fibe_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
     (hGB : bG[JSStr.ofString "findInstanceBlockingTarget"]? = some bdB) (hGBv : bdB.value = some (.obj fB))
     (hTo : fT < s.heap.size) (hTc : ∃ dd, (s.objEntry fT).kind = .func dd)
     (hBo : fB < s.heap.size) (hBc : ∃ dd, (s.objEntry fB).kind = .func dd)
-    (hT : ∀ w h1, Frame {} s w → K ≤ w.fuel →
+    (hHI : HI h)
+    (hT : ∀ w h1, HI h1 → Frame {} s w → K ≤ w.fuel →
       WP eng answer n h1 (callImpl eng (.obj fT) .undefined #[ne]) w fun v w' h' =>
         v = .obj B ∧ Frame {} w w' ∧ w.fuel ≤ w'.fuel + K ∧ Q h')
     (hB : ∀ w h1, Frame {} s w → Q h1 → K ≤ w.fuel →
@@ -67,7 +68,7 @@ theorem fibe_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   simp only [FIBEGen.findInstanceBlockingEvent]
   js_until [] [e1, e1', e4, hG, hGe, hGT, hGTv, hTo, hpn, hv, hl, ha, FDI.fdiCtx, Sem.inner]
   refine ⟨by js_norm [CallableC, hTo, hTk], ?_⟩
-  refine wp_mono (hT _ _ (frame_bodyState (frame_refl _ _) _ _ _ _) (by simp; omega)) ?_
+  refine wp_mono (hT _ _ hHI (frame_bodyState (frame_refl _ _) _ _ _ _) (by simp; omega)) ?_
   rintro v1 w1 h1 ⟨rfl, hF1, hfu1, hQ1⟩
   have hfw1 : K + 10 ≤ w1.fuel := by simp at hfu1; omega
   have hS1 : s.envs.size < w1.envs.size := Nat.lt_of_lt_of_le (by simp) hF1.envs_le
