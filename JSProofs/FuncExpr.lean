@@ -252,12 +252,15 @@ theorem frame_setEnv_func_onlyAt {fp : Footprint} {s u : State} {e : EnvId} (hF 
       | some p =>
         obtain ⟨bs, os⟩ := p
         rw [hs] at hag
-        obtain ⟨bw, hw, hx⟩ := hag
+        obtain ⟨bw, hw, hx, hwe⟩ := hag
         simp only [Scope.declLike?, Option.some.injEq, Prod.mk.injEq] at hw
         obtain ⟨rfl, rfl⟩ := hw
-        refine ⟨bm', rfl, fun y hy => ?_⟩
-        have hyk : y ∉ k0 :: ks := fun hm' => hy (hks y hm')
-        rw [hm y hyk]; exact hx y hy
+        refine ⟨bm', rfl, fun y hy => ?_, ?_⟩
+        · have hyk : y ∉ k0 :: ks := fun hm' => hy (hks y hm')
+          rw [hm y hyk]; exact hx y hy
+        · revert hwe
+          generalize s.envEntry e = es
+          cases es <;> simp [Env.withBindings]
     · rw [setEnv_envEntry_ne _ _ _ _ hei]; exact hF.env_agree i hi
   · by_cases hei : e = i
     · subst hei; exact absurd (hks k0 List.mem_cons_self) (hn k0)

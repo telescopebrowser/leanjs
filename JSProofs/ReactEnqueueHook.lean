@@ -107,7 +107,7 @@ theorem call_spec {n : Nat} {h : σ} {fo fEU fGR : ObjId} {d dEU dGR : FuncData}
   have hagG := hF1.env_agree d.env (by simp; omega)
   unfold EnvAgree at hagG
   rw [bodyState_envEntry_lt _ _ _ _ _ _ hG, hGe] at hagG
-  obtain ⟨bW, hW, hWx⟩ := hagG
+  obtain ⟨bW, hW, hWx, -⟩ := hagG
   have hWGR : bW[JSStr.ofString "getRootForUpdatedFiber"]? = some bdGR := by rw [hWx _ (by simp)]; exact hGGR
   have hWN : bW[JSStr.ofString "nestedUpdateCount"]? = some bdN := by rw [hWx _ (by simp)]; exact hGN
   have hGw1 : d.env < w1.envs.size := Nat.lt_of_lt_of_le (by simp; omega) hF1.envs_le

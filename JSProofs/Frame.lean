@@ -31,8 +31,22 @@ def Footprint.union (a b : Footprint) : Footprint := ⟨a.binds ++ b.binds, a.pr
 /-- A record now (`ew`) agrees with the record then (`es`) except at the names `P`. -/
 def EnvAgree (P : JSStr → Prop) (ew es : Env) : Prop :=
   match Scope.declLike? es with
-  | some (bs, o) => ∃ bw, Scope.declLike? ew = some (bw, o) ∧ ∀ x, ¬ P x → bw[x]? = bs[x]?
+  | some (bs, o) => ∃ bw, Scope.declLike? ew = some (bw, o) ∧ (∀ x, ¬ P x → bw[x]? = bs[x]?) ∧
+      ew = es.withBindings (fun _ => bw)
   | none => ew = es
+
+/-- A record's bindings replaced by its own: the record. -/
+theorem withBindings_const_self {es : Env} {bs : HashMap JSStr Binding} {o : Option EnvId}
+    (h : Scope.declLike? es = some (bs, o)) : es.withBindings (fun _ => bs) = es := by
+  cases es <;> simp [Scope.declLike?] at h <;> (try obtain ⟨rfl, rfl⟩ := h) <;> rfl
+
+@[simp] theorem withBindings_const_comp (es : Env) (a b : HashMap JSStr Binding) :
+    (es.withBindings (fun _ => a)).withBindings (fun _ => b) = es.withBindings (fun _ => b) := by
+  cases es <;> rfl
+
+theorem withBindings_const_map (es : Env) (a : HashMap JSStr Binding) (f : HashMap JSStr Binding → HashMap JSStr Binding) :
+    (es.withBindings (fun _ => a)).withBindings f = es.withBindings (fun _ => f a) := by
+  cases es <;> rfl
 
 /-- An object now agrees with the object then except at the keys `P`. -/
 def ObjAgree (P : PropKey → Prop) (ow os : Obj) : Prop :=
@@ -61,7 +75,7 @@ structure Frame (fp : Footprint) (s w : State) : Prop where
 theorem envAgree_refl (P : JSStr → Prop) (ev : Env) : EnvAgree P ev ev := by
   unfold EnvAgree
   cases h : Scope.declLike? ev with
-  | some p => obtain ⟨bs, o⟩ := p; exact ⟨bs, rfl, fun _ _ => rfl⟩
+  | some p => obtain ⟨bs, o⟩ := p; exact ⟨bs, rfl, fun _ _ => rfl, (withBindings_const_self h).symm⟩
   | none => rfl
 
 theorem envAgree_trans {P R : JSStr → Prop} {a b c : Env} (h1 : EnvAgree P b a) (h2 : EnvAgree R c b) :
@@ -72,11 +86,11 @@ theorem envAgree_trans {P R : JSStr → Prop} {a b c : Env} (h1 : EnvAgree P b a
   | some p =>
     obtain ⟨bs, o⟩ := p
     rw [ha] at h1
-    obtain ⟨bb, hb, hbx⟩ := h1
+    obtain ⟨bb, hb, hbx, hbe⟩ := h1
     rw [hb] at h2
-    obtain ⟨bc, hc, hcx⟩ := h2
+    obtain ⟨bc, hc, hcx, hce⟩ := h2
     exact ⟨bc, hc, fun x hx => by
-      rw [hcx x (fun h => hx (Or.inr h)), hbx x (fun h => hx (Or.inl h))]⟩
+      rw [hcx x (fun h => hx (Or.inr h)), hbx x (fun h => hx (Or.inl h))], by rw [hce, hbe, withBindings_const_comp]⟩
 
 theorem envAgree_mono {P R : JSStr → Prop} {a b : Env} (h : EnvAgree P a b) (hPR : ∀ x, P x → R x) :
     EnvAgree R a b := by
@@ -86,8 +100,8 @@ theorem envAgree_mono {P R : JSStr → Prop} {a b : Env} (h : EnvAgree P a b) (h
   | some p =>
     obtain ⟨bs, o⟩ := p
     rw [hb] at h
-    obtain ⟨bw, hw, hx⟩ := h
-    exact ⟨bw, hw, fun x hn => hx x (fun hp => hn (hPR x hp))⟩
+    obtain ⟨bw, hw, hx, he⟩ := h
+    exact ⟨bw, hw, fun x hn => hx x (fun hp => hn (hPR x hp)), he⟩
 
 theorem objAgree_refl (P : PropKey → Prop) (ob : Obj) : ObjAgree P ob ob := ⟨rfl, rfl, rfl, fun _ _ => rfl⟩
 
@@ -191,11 +205,11 @@ theorem frame_setEnv_bind (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size)
       | some p =>
         obtain ⟨bs, os⟩ := p
         rw [hs] at hag
-        obtain ⟨bw, hw, hx⟩ := hag
+        obtain ⟨bw, hw, hx, hwe⟩ := hag
         rw [hw] at hd
         simp only [Option.some.injEq, Prod.mk.injEq] at hd
         obtain ⟨rfl, rfl⟩ := hd
-        refine ⟨bw.modify x f, declLike_withBindings hw _, fun y hy => ?_⟩
+        refine ⟨bw.modify x f, declLike_withBindings hw _, fun y hy => ?_, by rw [hwe, withBindings_const_map]⟩
         have hyx : (x == y) = false := by
           simp only [beq_eq_false_iff_ne]; exact fun h => hy (by simp [h])
         rw [Std.HashMap.getElem?_modify, hyx]
@@ -325,7 +339,7 @@ theorem lookup_frame {fp : Footprint} {s w : State} (hF : Frame fp s w) (x : JSS
     | some p =>
       obtain ⟨bs, o⟩ := p
       rw [hs] at hm hag
-      obtain ⟨bw, hw, hx⟩ := hag
+      obtain ⟨bw, hw, hx, -⟩ := hag
       rw [hw]
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at hm
       obtain ⟨hnot, hrest⟩ := hm
@@ -358,7 +372,7 @@ theorem resolve_frame {fp : Footprint} {s w : State} (hF : Frame fp s w) (x : JS
     | some p =>
       obtain ⟨bs, o⟩ := p
       rw [hs] at hm hag
-      obtain ⟨bw, hw, hx⟩ := hag
+      obtain ⟨bw, hw, hx, -⟩ := hag
       rw [hw]
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at hm
       obtain ⟨hnot, hrest⟩ := hm
@@ -430,7 +444,19 @@ theorem declLike_frame {fp : Footprint} {s w : State} (hF : Frame fp s w) {e : E
   have h := hF.env_agree e he
   unfold EnvAgree at h
   rw [hd] at h
-  exact h
+  obtain ⟨bw, hw, hx, -⟩ := h
+  exact ⟨bw, hw, hx⟩
+
+/-- **A declarative record after a frame**: still one, with the same outer record, its lookups outside the footprint
+as before. -/
+theorem decl_frame {fp : Footprint} {s w : State} (hF : Frame fp s w) {e : EnvId} (he : e < s.envs.size)
+    {bs : HashMap JSStr Binding} {o : Option EnvId} (hd : s.envEntry e = .decl bs o) :
+    ∃ bw, w.envEntry e = .decl bw o ∧ ∀ x, (e, x) ∉ fp.binds → bw[x]? = bs[x]? := by
+  have h := hF.env_agree e he
+  unfold EnvAgree at h
+  rw [hd] at h
+  obtain ⟨bw, -, hx, hwe⟩ := h
+  exact ⟨bw, hwe, hx⟩
 
 /-- An existing record with no binding in the footprint is exactly as it was. -/
 theorem envEntry_frame {fp : Footprint} {s w : State} (hF : Frame fp s w) {e : EnvId} (he : e < s.envs.size)
