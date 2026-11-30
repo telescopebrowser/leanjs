@@ -465,7 +465,7 @@ variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
 set_option maxRecDepth 40000 in
 set_option maxHeartbeats 8000000 in
 /-- `click_bubble` from `PagePre`. -/
-theorem click_bubble' {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvId} {CC : Nat} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding} {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H : ObjId} {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {fpH : Footprint} {P : Value → State → σ → Prop} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr} {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
+theorem click_bubble' {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvId} {CC : Nat} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding} {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H Bn Pr : ObjId} {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {fpH : Footprint} {P : Value → State → σ → Prop} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr} {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
     (hP : PagePre w g bG oG bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ fo fD fE fP fCI fT fBT fC fN fBU B X XA C Rt SN Ctn dDD dD dE dP dCI dT dBT dC dN dBU k RSI RDSI tv pv te tc rpe rpc kP bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc)
     (hBub : ReactClickContract.Bubble eng answer CC)
     (hf : 3 * (K + CC + 2000) + 400 ≤ w.fuel)
@@ -474,7 +474,7 @@ theorem click_bubble' {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     (hNT : ReactHostContainer.DomRead2 eng answer HI (m + 2) w (ReactDispatchDiscrete.FPD RSI RDSI) B "nodeType"
       (.num (F64.fin false 4503599627370496 (-52))))
     (hHI : HI h)
-    (hOn : ReactClickContract.OnClickOf w g X H)
+    (hOn : ReactClickContract.OnClickOf w g X H Bn Pr)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
       JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent",
       JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "return_targetInst"]))

@@ -166,7 +166,7 @@ on an element with a handler `H`: its outer part (`dep_spec`), `batchedUpdates$1
 within its own footprint `fpH`); the flag is cleared after. -/
 theorem plugin_bubble {m : Nat} {h : σ} {w : State} {g : EnvId} {CC : Nat}
     {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdB bdI bdT bdQ : Binding}
-    {fo fBU X C Rt SN Ctn H : ObjId} {dP dBU : FuncData} {ne t : Value} {K : Nat} {fpH : Footprint}
+    {fo fBU X C Rt SN Ctn H Bn Pr : ObjId} {dP dBU : FuncData} {ne t : Value} {K : Nat} {fpH : Footprint}
     {P : Value → State → σ → Prop} {HI : σ → Prop}
     {xw xe xc yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc : Bool}
     (hBub : ReactClickContract.Bubble eng answer CC) (hHI : HI h)
@@ -195,7 +195,7 @@ theorem plugin_bubble {m : Nat} {h : σ} {w : State} {g : EnvId} {CC : Nat}
     (hSN : SN < w.heap.size) (hSNk : (w.objEntry SN).kind.isPlain = true)
     (hSNc : (w.objEntry SN).props.get? (.str "containerInfo") = some (.data (.obj Ctn) pw pe pc))
     (hFP : (w.realms[dP.realm]!.intrinsics["%Function.prototype%"]?).isSome = true)
-    (hOn : ReactClickContract.OnClickOf w g X H)
+    (hOn : ReactClickContract.OnClickOf w g X H Bn Pr)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
       JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue"]))
     (hH : ∀ w3 h3 (E : Value), Frame (fpPlug g) w w3 →
@@ -255,10 +255,10 @@ theorem plugin_bubble {m : Nat} {h : σ} {w : State} {g : EnvId} {CC : Nat}
           BindIs.frame b1 hF2 hsz ?_, BindIs.frame b2 hF2 hsz ?_, BindIs.frame b3 hF2 hsz ?_,
           BindIs.frame b4 hF2 hsz ?_⟩
         all_goals simp [ReactBatched.fpI, Ne.symm hne]
-      have hOn2 : ReactClickContract.OnClickOf w2 dP.env X H :=
+      have hOn2 : ReactClickContract.OnClickOf w2 dP.env X H Bn Pr :=
         ReactClickContract.OnClickOf.frame (ReactClickContract.OnClickOf.frame hOn hF1 rfl hG (by simp)) hF2 rfl hG1
           (by simp [ReactBatched.fpI])
-      refine wp_mono (hBub m w2 h2 F X H w.envs.size dP.env ne K P fpH hcl hOn2 (by omega) ?hh) ?post2
+      refine wp_mono (hBub m w2 h2 F X H Bn Pr w.envs.size dP.env ne K P fpH hcl hOn2 (by omega) ?hh) ?post2
       case post2 =>
         rintro v w' h' ⟨hv, hfu, hF, hR⟩
         exact ⟨hv, hF, by omega, hR⟩
@@ -280,7 +280,7 @@ start by `fpB` and `fpPlug`, with the handler flag set. -/
 theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvId} {CC : Nat}
     {bG : HashMap JSStr Binding} {oG : Option EnvId}
     {bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding}
-    {fo fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H : ObjId}
+    {fo fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H Bn Pr : ObjId}
     {dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {fpH : Footprint}
     {P : Value → State → σ → Prop}
     {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
@@ -350,7 +350,7 @@ theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (hNT : ReactHostContainer.DomRead2 eng answer HI (m + 2) w {} B "nodeType"
       (.num (F64.fin false 4503599627370496 (-52))))
     (hHI : HI h)
-    (hOn : ReactClickContract.OnClickOf w g X H)
+    (hOn : ReactClickContract.OnClickOf w g X H Bn Pr)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
       JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent",
       JSStr.ofString "return_targetInst"]))
@@ -449,7 +449,7 @@ from the start by `FPD`, `fpB` and `fpPlug`, with the transition null, the prior
 theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvId} {CC : Nat}
     {bG : HashMap JSStr Binding} {oG : Option EnvId}
     {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding}
-    {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H : ObjId}
+    {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H Bn Pr : ObjId}
     {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {fpH : Footprint}
     {P : Value → State → σ → Prop} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr}
     {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
@@ -533,7 +533,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (hNT : ReactHostContainer.DomRead2 eng answer HI (m + 2) w (ReactDispatchDiscrete.FPD RSI RDSI) B "nodeType"
       (.num (F64.fin false 4503599627370496 (-52))))
     (hHI : HI h)
-    (hOn : ReactClickContract.OnClickOf w g X H)
+    (hOn : ReactClickContract.OnClickOf w g X H Bn Pr)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
       JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent",
       JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "return_targetInst"]))

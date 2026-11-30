@@ -38,11 +38,11 @@ structure Closure (s : State) (F : ObjId) (e g : EnvId) (X : ObjId) (fl : F64) (
 
 /-- **`H` is `X`'s click handler**: `X` a host component whose node `B` carries React's props `Pr` (under the module's
 `internalPropsKey`, `g` react-dom's module record), `Pr.onClick` the function `H`, no `disabled` prop. -/
-structure OnClickOf (s : State) (g : EnvId) (X H : ObjId) : Prop where
+structure OnClickOf (s : State) (g : EnvId) (X H B Pr : ObjId) : Prop where
   lt : X < s.heap.size ∧ H < s.heap.size
   host : ∃ a b c, (s.objEntry X).props.get? (.str "tag") =
     some (.data (.num (F64.fin false 5629499534213120 (-50))) a b c)
-  node : ∃ B Pr kP a b c a' b' c' a'' b'' c'',
+  node : ∃ kP a b c a' b' c' a'' b'' c'',
     BindIs s g (JSStr.ofString "internalPropsKey") (.str kP) ∧
     B < s.heap.size ∧ Pr < s.heap.size ∧
     (s.objEntry X).props.get? (.str "stateNode") = some (.data (.obj B) a b c) ∧
@@ -64,9 +64,9 @@ handler `H` calls `H` (two levels down, with some event, `this` undefined) from 
 `fpMouse`, with all but `C` of the fuel; whatever `H` leads to (`P`, `H` writing within `fpH`), the closure ends after
 it within `fpMouse`, returning undefined: from its start, within `fpMouse` and `fpH`. -/
 def Bubble (C : Nat) : Prop :=
-  ∀ (m : Nat) (s : State) (h : σ) (F X H : ObjId) (e g : EnvId) (ne : Value) (K : Nat)
+  ∀ (m : Nat) (s : State) (h : σ) (F X H B Pr : ObjId) (e g : EnvId) (ne : Value) (K : Nat)
     (P : Value → State → σ → Prop) (fpH : Footprint),
-    Closure s F e g X (F64.fin false 0 (-1074)) ne → OnClickOf s g X H → K + C ≤ s.fuel →
+    Closure s F e g X (F64.fin false 0 (-1074)) ne → OnClickOf s g X H B Pr → K + C ≤ s.fuel →
     (∀ w h1 (E : Value), Frame (fpMouse g) s w → K ≤ w.fuel →
       WP eng answer m h1 (callImpl eng (.obj H) .undefined #[E]) w fun v w' h' => Frame fpH w w' ∧ P v w' h') →
     WP eng answer (m + 2) h (callImpl eng (.obj F) .undefined #[.undefined]) s fun v w h' =>
@@ -82,32 +82,32 @@ def Capture (C : Nat) : Prop :=
       v = .undefined ∧ s.fuel ≤ w.fuel + C ∧ Frame {} s w ∧ h' = h
 
 /-- `OnClickOf` stays true through a frame that writes no properties and not react-dom's props key. -/
-theorem OnClickOf.frame {fp : Footprint} {s w : State} {g : EnvId} {X H : ObjId} (hO : OnClickOf s g X H)
+theorem OnClickOf.frame {fp : Footprint} {s w : State} {g : EnvId} {X H B Pr : ObjId} (hO : OnClickOf s g X H B Pr)
     (hF : Frame fp s w) (hp : fp.props = []) (hg : g < s.envs.size)
-    (hk : (g, JSStr.ofString "internalPropsKey") ∉ fp.binds) : OnClickOf w g X H := by
+    (hk : (g, JSStr.ofString "internalPropsKey") ∉ fp.binds) : OnClickOf w g X H B Pr := by
   have eo : ∀ o, o < s.heap.size → w.objEntry o = s.objEntry o := fun o ho => objEntry_frame hF ho (by simp [hp])
-  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨B, Pr, kP, a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
+  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨kP, a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
     dH, hdH⟩⟩ := hO
   refine ⟨⟨Nat.lt_of_lt_of_le hX hF.heap_le, Nat.lt_of_lt_of_le hH hF.heap_le⟩, ⟨a0, b0, c0, by rw [eo _ hX]; exact ht⟩,
-    ⟨B, Pr, kP, a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
+    ⟨kP, a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
       Nat.lt_of_lt_of_le hPr hF.heap_le, by rw [eo _ hX]; exact hs, by rw [eo _ hB]; exact hBp,
       by rw [eo _ hPr]; exact hon, by rw [eo _ hPr]; exact hdis, dH, by rw [eo _ hH]; exact hdH⟩⟩
 
 /-- `OnClickOf` through a frame whose property writes avoid the properties it reads: `tag`, `stateNode`, `onClick`,
 `disabled` and React's props key, `kP` here. -/
-theorem OnClickOf.frame' {fp : Footprint} {s w : State} {g : EnvId} {X H : ObjId} {kP : JSStr}
-    (hO : OnClickOf s g X H) (hF : Frame fp s w) (hg : g < s.envs.size)
+theorem OnClickOf.frame' {fp : Footprint} {s w : State} {g : EnvId} {X H B Pr : ObjId} {kP : JSStr}
+    (hO : OnClickOf s g X H B Pr) (hF : Frame fp s w) (hg : g < s.envs.size)
     (hk : (g, JSStr.ofString "internalPropsKey") ∉ fp.binds)
     (hKP : BindIs s g (JSStr.ofString "internalPropsKey") (.str kP))
     (hp : ∀ p ∈ fp.props, p.2 ≠ .str "tag" ∧ p.2 ≠ .str "stateNode" ∧ p.2 ≠ .str "onClick" ∧
-      p.2 ≠ .str "disabled" ∧ p.2 ≠ .str kP) : OnClickOf w g X H := by
+      p.2 ≠ .str "disabled" ∧ p.2 ≠ .str kP) : OnClickOf w g X H B Pr := by
   have pr : ∀ o (k : JSStr), o < s.heap.size → (∀ p ∈ fp.props, p.2 ≠ .str k) →
       (w.objEntry o).props.get? (.str k) = (s.objEntry o).props.get? (.str k) := fun o k ho hn =>
     props_frame hF ho (by
       cases hc : fp.props.contains (o, .str k)
       · rfl
       · exact absurd rfl (hn _ (List.contains_iff_mem.mp hc)))
-  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨B, Pr, kP', a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
+  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨kP', a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
     dH, hdH⟩⟩ := hO
   have ek : kP' = kP := by
     obtain ⟨bm, o, bd, hd, hb, hv, -⟩ := hK
@@ -118,11 +118,32 @@ theorem OnClickOf.frame' {fp : Footprint} {s w : State} {g : EnvId} {X H : ObjId
   subst ek
   refine ⟨⟨Nat.lt_of_lt_of_le hX hF.heap_le, Nat.lt_of_lt_of_le hH hF.heap_le⟩,
     ⟨a0, b0, c0, by rw [pr _ _ hX (fun p hm => (hp p hm).1)]; exact ht⟩,
-    ⟨B, Pr, kP', a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
+    ⟨kP', a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
       Nat.lt_of_lt_of_le hPr hF.heap_le, by rw [pr _ _ hX (fun p hm => (hp p hm).2.1)]; exact hs,
       by rw [pr _ _ hB (fun p hm => (hp p hm).2.2.2.2)]; exact hBp,
       by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2.1)]; exact hon,
       by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2.2.1)]; exact hdis, dH, by rw [kind_frame hF hH]; exact hdH⟩⟩
+
+/-- `OnClickOf` through a frame that writes no property of `X`, `B`, `Pr` and not react-dom's props key. -/
+theorem OnClickOf.frameObj {fp : Footprint} {s w : State} {g : EnvId} {X H B Pr : ObjId}
+    (hO : OnClickOf s g X H B Pr) (hF : Frame fp s w) (hg : g < s.envs.size)
+    (hk : (g, JSStr.ofString "internalPropsKey") ∉ fp.binds)
+    (hp : ∀ p ∈ fp.props, p.1 ≠ X ∧ p.1 ≠ B ∧ p.1 ≠ Pr) : OnClickOf w g X H B Pr := by
+  have pr : ∀ o (k : JSStr), o < s.heap.size → (∀ p ∈ fp.props, p.1 ≠ o) →
+      (w.objEntry o).props.get? (.str k) = (s.objEntry o).props.get? (.str k) := fun o k ho hn =>
+    props_frame hF ho (by
+      cases hc : fp.props.contains (o, .str k)
+      · rfl
+      · exact absurd rfl (hn _ (List.contains_iff_mem.mp hc)))
+  obtain ⟨⟨hX, hH⟩, ⟨a0, b0, c0, ht⟩, ⟨kP, a, b, c, a', b', c', a'', b'', c'', hK, hB, hPr, hs, hBp, hon, hdis,
+    dH, hdH⟩⟩ := hO
+  refine ⟨⟨Nat.lt_of_lt_of_le hX hF.heap_le, Nat.lt_of_lt_of_le hH hF.heap_le⟩,
+    ⟨a0, b0, c0, by rw [pr _ _ hX (fun p hm => (hp p hm).1)]; exact ht⟩,
+    ⟨kP, a, b, c, a', b', c', a'', b'', c'', BindIs.frame hK hF hg hk, Nat.lt_of_lt_of_le hB hF.heap_le,
+      Nat.lt_of_lt_of_le hPr hF.heap_le, by rw [pr _ _ hX (fun p hm => (hp p hm).1)]; exact hs,
+      by rw [pr _ _ hB (fun p hm => (hp p hm).2.1)]; exact hBp,
+      by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2)]; exact hon,
+      by rw [pr _ _ hPr (fun p hm => (hp p hm).2.2)]; exact hdis, dH, by rw [kind_frame hF hH]; exact hdH⟩⟩
 
 end
 
