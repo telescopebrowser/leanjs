@@ -528,11 +528,11 @@ set), calling the `onClick` arrow `H` runs `setN(n + 1)` (`ReactOnClick.onClick_
 from `setN`'s premises at the click's start, `ClickPre`, carried there): one job queued, the root scheduled, written
 only `fpClick`. -/
 theorem handler_spec {eng : Engine} {T : ObjId → Prop} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d dL dR : FuncData} {s0 : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdS bdE bdR bdL bdD : Binding} {I S : ObjId} {p ec : F64} {wp ep cp wt et ct : Bool} {dD : FuncData} {F Q : ObjId} {a : Value} {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool} {fe fc xe xc rw re rc sw se sc : Bool} {fB : ObjId} {dB : FuncData} {cur : F64} {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData} {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding} {A Rf Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value} {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {dS dT : FuncData} {k_bdW k_bdM k_bdX k_bdE : Binding} {k_fM k_fE : ObjId} {k_dM : FuncData} {k_dE : FuncData} {k_pl k_ec : F64} {k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool} {k_u k_i k_wv : Value} {k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding} {k_fS k_fQ : ObjId} {k_dS : FuncData} {k_bQ : BuiltinData} {k_ne k_nw k_nc : Bool}
-    {H SF : ObjId} {dH : FuncData} {bK : HashMap JSStr Binding} {oK : Option EnvId} {bdn bds : Binding} {v : F64}
+    {H SF : ObjId} {dOC : FuncData} {bK : HashMap JSStr Binding} {oK : Option EnvId} {bdn bds : Binding} {v : F64}
     (hC : ClickPre eng fn fo fL fR fD d dL dR s0 bG oG bdI bdS bdE bdR bdL bdD I S p ec wp ep cp wt et ct dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc) (hsame : dD.env = d.env)
-    (hHo : H < s0.heap.size) (hHk : (s0.objEntry H).kind = .func dH) (hHcode : dH.code = ReactCounter.onClickFunc)
-    (hHcls : dH.isClassCtor = false) (hHmode : dH.thisMode = .lexical)
-    (hHG : dH.env < s0.envs.size) (hHGe : Scope.declLike? (s0.envEntry dH.env) = some (bK, oK)) (hHne : dH.env ≠ d.env)
+    (hHo : H < s0.heap.size) (hHk : (s0.objEntry H).kind = .func dOC) (hHcode : dOC.code = ReactCounter.onClickFunc)
+    (hHcls : dOC.isClassCtor = false) (hHmode : dOC.thisMode = .lexical)
+    (hHG : dOC.env < s0.envs.size) (hHGe : Scope.declLike? (s0.envEntry dOC.env) = some (bK, oK)) (hHne : dOC.env ≠ d.env)
     (hGn : bK[JSStr.ofString "n"]? = some bdn) (hGnv : bdn.value = some (.num v))
     (hGs : bK[JSStr.ofString "setN"]? = some bds) (hGsv : bds.value = some (.obj SF))
     (hSF : SF < s0.heap.size) (hSFk : (s0.objEntry SF).kind = .bound fo .null #[.obj F, .obj Q])
