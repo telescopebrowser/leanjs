@@ -1,0 +1,76 @@
+import JSProofs.ReactBatched
+
+/-!
+# React's event closure, a contract (zippy docs/react-proofs.md)
+
+`dispatchEventForPluginEventSystem` (`ReactPluginDispatch.dep_spec`, proved) hands `batchedUpdates$1`
+(`ReactBatched.bu_spec`, proved) a closure: the event plugins' extraction (the synthetic event, the listeners along the
+fiber path, the enter/leave, change, select, before-input and form-action plugins) and `processDispatchQueue`, which
+calls the listeners. That closure is **not proved**: it is assumed, in the two forms a click needs, and checked by
+running the page (Telescope's `check-page`), not by proof. The decision and its trade-offs: Telescope
+docs/react-proofs.md ("React's dispatch as a contract").
+
+The contracts are stated for any element whose fiber `X` is a host component (tag 5) whose DOM node's React props
+`Pr` have an `onClick` function `H` (not a disabled control's: no `disabled` prop), not for the counter alone:
+- the bubble pass (`eventSystemFlags` 0): `H` is called once, with `this` undefined and some event object, two
+  levels below the closure; outside `H`, nothing that existed before is written (the synthetic event, the dispatch
+  queue and the listener records are new objects), no job is queued, the host is only read;
+- the capture pass (flags 4): no `onClickCapture` (assumed absent), nothing called, nothing written.
+-/
+
+open ES ES.M HostRuns Logic
+open ReactFacts (BindIs)
+
+namespace ReactClickContract
+
+/-- The closure's own facts: its code, its record `e` (the dispatch's call record) and the bindings it reads. -/
+structure Closure (s : State) (F : ObjId) (e g : EnvId) (X : ObjId) (fl : F64) (ne : Value) : Prop where
+  lt : F < s.heap.size
+  /-- (the record outside the call's: react-dom's module record) -/
+  outer : ∃ bm, Scope.declLike? (s.envEntry e) = some (bm, some g)
+  func : ∃ dF, (s.objEntry F).kind = .func dF ∧ dF.code = DEPGen.fn3_func ∧ dF.env = e
+  ancestor : BindIs s e (JSStr.ofString "ancestorInst") (.obj X)
+  name : BindIs s e (JSStr.ofString "domEventName") (.str (JSStr.ofString "click"))
+  flags : BindIs s e (JSStr.ofString "eventSystemFlags") (.num fl)
+  native : BindIs s e (JSStr.ofString "nativeEvent") ne
+
+/-- **`H` is `X`'s click handler**: `X` a host component whose node `B` carries React's props `Pr` (under the module's
+`internalPropsKey`, `g` react-dom's module record), `Pr.onClick` the function `H`, no `disabled` prop. -/
+structure OnClickOf (s : State) (g : EnvId) (X H : ObjId) : Prop where
+  host : ∃ a b c, (s.objEntry X).props.get? (.str "tag") =
+    some (.data (.num (F64.fin false 5629499534213120 (-50))) a b c)
+  node : ∃ B Pr kP a b c a' b' c' a'' b'' c'',
+    BindIs s g (JSStr.ofString "internalPropsKey") (.str kP) ∧
+    (s.objEntry X).props.get? (.str "stateNode") = some (.data (.obj B) a b c) ∧
+    (s.objEntry B).props.get? (.str kP) = some (.data (.obj Pr) a' b' c') ∧
+    (s.objEntry Pr).props.get? (.str "onClick") = some (.data (.obj H) a'' b'' c'') ∧
+    (s.objEntry Pr).props.get? (.str "disabled") = none ∧
+    (∃ dH, (s.objEntry H).kind = .func dH)
+
+section
+variable (eng : Engine) {σ : Type} (answer : HostAnswer σ)
+
+/-- **ASSUMPTION (the bubble pass)**: the closure of a click's bubble dispatch (flags 0) on an element with a click
+handler `H` calls `H` (two levels down, with some event, `this` undefined) from a state framed from the start by an
+empty footprint, with all but `C` of the fuel; whatever `H` leads to (`P`), the closure ends after it within an empty
+footprint, returning undefined. -/
+def Bubble (C : Nat) : Prop :=
+  ∀ (m : Nat) (s : State) (h : σ) (F X H : ObjId) (e g : EnvId) (ne : Value) (K : Nat)
+    (P : Value → State → σ → Prop),
+    Closure s F e g X (F64.fin false 0 (-1074)) ne → OnClickOf s g X H → K + C ≤ s.fuel →
+    (∀ w h1 (E : Value), Frame {} s w → K ≤ w.fuel →
+      WP eng answer m h1 (callImpl eng (.obj H) .undefined #[E]) w P) →
+    WP eng answer (m + 2) h (callImpl eng (.obj F) .undefined #[.undefined]) s fun v w h' =>
+      v = .undefined ∧ s.fuel ≤ w.fuel + K + C ∧ ∃ v1 w1, P v1 w1 h' ∧ Frame {} w1 w
+
+/-- **ASSUMPTION (the capture pass)**: the closure of a click's capture dispatch (flags 4) on an element without an
+`onClickCapture` handler calls nothing and writes nothing that existed, reading the host only. -/
+def Capture (C : Nat) : Prop :=
+  ∀ (m : Nat) (s : State) (h : σ) (F X : ObjId) (e g : EnvId) (ne : Value),
+    Closure s F e g X (F64.fin false 4503599627370496 (-50)) ne → C ≤ s.fuel →
+    WP eng answer (m + 2) h (callImpl eng (.obj F) .undefined #[.undefined]) s fun v w h' =>
+      v = .undefined ∧ s.fuel ≤ w.fuel + C ∧ Frame {} s w ∧ h' = h
+
+end
+
+end ReactClickContract
