@@ -88,7 +88,7 @@ capture pass (`click_capture'`), the no-op, React's bubble pass (`click_bubble'`
 pass's start `wB` reached from `s` by the dispatcher's steps and the capture pass), the no-op; the post: the
 handler's (`Ph`), what React restores, the frames and host relation since. -/
 theorem fire_obligation {T : ObjId → Prop} {KP : σ → σ → Prop} {CC K : Nat} {fpH : Footprint}
-    {Ph : Value → State → σ → Prop} {s : State} {h : σ} {Lc Lb N Nc H Bn Pr : ObjId} {dN dNc : FuncData}
+    {Ph : Value → State → σ → Prop} {s : State} {h : σ} {Lc Lb N Nc H Bn Pr : ObjId} {dNo dNco : FuncData}
     {g : EnvId} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding} {fo fD fE fP fCI fT fBT fC fN fBU B X XA C Rt SN Ctn : ObjId} {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr} {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
     (hBub : ReactClickContract.Bubble eng answer CC) (hCap : ReactClickContract.Capture eng answer CC)
     (hP : PagePre s g bG oG bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ fo fD fE fP fCI fT fBT fC fN fBU B X XA C Rt SN Ctn dDD dD dE dP dCI dT dBT dC dN dBU k RSI RDSI tv pv te tc rpe rpc kP bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc)
@@ -98,10 +98,10 @@ theorem fire_obligation {T : ObjId → Prop} {KP : σ → σ → Prop} {CC K : N
     (hLbo : Lb < s.heap.size)
     (hLbk : (s.objEntry Lb).kind = .bound fo .null
       #[.str (JSStr.ofString "click"), .num (F64.fin false 0 (-1074)), .obj Ctn])
-    (hNo : N < s.heap.size) (hNk : (s.objEntry N).kind = .func dN) (hNcode : dN.code = NOOPGen.fn0_func)
-    (hNcls : dN.isClassCtor = false) (hNmode : dN.thisMode = .strict)
-    (hNco : Nc < s.heap.size) (hNck : (s.objEntry Nc).kind = .func dNc) (hNccode : dNc.code = NOOPGen.fn0_func)
-    (hNccls : dNc.isClassCtor = false) (hNcmode : dNc.thisMode = .strict)
+    (hNo : N < s.heap.size) (hNk : (s.objEntry N).kind = .func dNo) (hNcode : dNo.code = NOOPGen.fn0_func)
+    (hNcls : dNo.isClassCtor = false) (hNmode : dNo.thisMode = .strict)
+    (hNco : Nc < s.heap.size) (hNck : (s.objEntry Nc).kind = .func dNco) (hNccode : dNco.code = NOOPGen.fn0_func)
+    (hNccls : dNco.isClassCtor = false) (hNcmode : dNco.thisMode = .strict)
     (hnT : ∀ o ∈ [B, C, RDSI, RSI, Rt, SN, X, Bn, Pr], ¬ T o) (hRB : RSI ≠ B ∧ RDSI ≠ B)
     (hf : 2 * (3 * (K + CC + 2000) + 400) + 10000 ≤ s.fuel)
     (hOn : ReactClickContract.OnClickOf s g X H Bn Pr)
