@@ -17,6 +17,21 @@ namespace ReactDispatchClick
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}
 
+/-- A binding read is of an existing record. -/
+theorem bindIs_lt {w : State} {g : EnvId} {x : JSStr} {v : Value} (h : BindIs w g x v) : g < w.envs.size := by
+  rcases Nat.lt_or_ge g w.envs.size with hlt | hge
+  · exact hlt
+  exfalso
+  have hc : ¬ g < w.envs.size := Nat.not_lt.mpr hge
+  obtain ⟨bm, o, bd, hd, hb, -, -⟩ := h
+  have he : w.envEntry g = default := by simp [State.envEntry, Array.getElem?_eq_none (Nat.le_of_not_lt hc)]
+  rw [he] at hd
+  have : (default : Env) = .decl {} none := rfl
+  rw [this] at hd
+  simp only [Scope.declLike?, Option.some.injEq, Prod.mk.injEq] at hd
+  obtain ⟨rfl, -⟩ := hd
+  simp at hb
+
 /-- A DOM read stays one from any later state framed by an empty footprint. -/
 theorem domRead2_frame {HI : σ → Prop} {n : Nat} {s w : State} {C : ObjId} {k : JSStr} {v : Value}
     (h : ReactHostContainer.DomRead2 eng answer HI n s {} C k v) (hF : Frame {} s w) :
@@ -337,7 +352,8 @@ theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (hHI : HI h)
     (hOn : ReactClickContract.OnClickOf w g X H)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
-      JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent"]))
+      JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent",
+      JSStr.ofString "return_targetInst"]))
     (hfpHp : ∀ p ∈ fpH.props, p.1 ≠ fCI)
     (hH : ∀ w3 h3 (E' : Value), Frame ((ReactDispatchEvent.fpB g).union (fpPlug g)) w w3 →
       BindIs w3 g (JSStr.ofString "isInsideEventHandler") (.bool true) → K ≤ w3.fuel →
@@ -345,6 +361,7 @@ theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     WP eng answer (m + 5) h (callImpl eng (.obj fo) t
       #[.str (JSStr.ofString "click"), .num (F64.fin false 0 (-1074)), .obj Ctn, .obj E]) w fun v w' h' =>
       v = .undefined ∧ w.fuel ≤ w'.fuel + 3 * (K + CC + 2000) + 100 ∧
+      BindIs w' g (JSStr.ofString "return_targetInst") (.obj X) ∧
       Frame ((ReactDispatchEvent.fpB g).union
         ((ReactBatched.fpI g).union ((ReactClickContract.fpMouse g).union fpH))) w w' ∧
       ∃ w1, (∃ w4, (BindIs w4 g (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
@@ -359,8 +376,8 @@ theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     hlt hk hf hcode hcls hmode hG hGe hGN hGNv hGE hGEv hGP hGPv hGCI hGCIv hEo ⟨dE, hEk⟩ hPo ⟨dP, hPk⟩
     hCIo ⟨dCI, hCIk⟩ hHI ?hB ?hP ?hfpP ?hfpPp ?hC) ?post
   case post =>
-    rintro v w' h' ⟨hv, hfu, hF, w1, hP1, hF1⟩
-    exact ⟨hv, hfu, hF, w1, hP1, hF1⟩
+    rintro v w' h' ⟨hv, hfu, hF, hR, w1, hP1, hF1⟩
+    exact ⟨hv, hfu, hR, hF, w1, hP1, hF1⟩
   case hB =>
     intro w1 h1 hHI1 hF1 hfu1
     have eo : ∀ o, o < w.heap.size → w1.objEntry o = w.objEntry o := fun o ho => obj_frame0 hF1 rfl ho
@@ -411,7 +428,7 @@ theorem event_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     rcases hp with rfl | (rfl | rfl | rfl) | hp
     all_goals first
       | exact ⟨hG, fun _ => by simp⟩
-      | exact ⟨(hfpH p hp).1, fun hg hm => (hfpH p hp).2 hg (by simp at hm ⊢; simp [hm])⟩
+      | exact ⟨(hfpH p hp).1, fun hg hm => (hfpH p hp).2 hg (by simp only [List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢; rcases hm with h | h <;> simp [h])⟩
   case hfpPp =>
     intro p hp
     simp only [Footprint.union, List.mem_append, ReactBatched.fpI, ReactClickContract.fpMouse, List.not_mem_nil,
@@ -434,7 +451,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding}
     {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn H : ObjId}
     {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {fpH : Footprint}
-    {P : Value → State → σ → Prop} {RSI RDSI : ObjId} {tv pv : Value} {te tc pe pc : Bool} {kP : JSStr}
+    {P : Value → State → σ → Prop} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr}
     {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
     (hBub : ReactClickContract.Bubble eng answer CC)
     (hlt : fo < w.heap.size) (hk : (w.objEntry fo).kind = .func dDD) (hf : 3 * (K + CC + 2000) + 400 ≤ w.fuel)
@@ -449,7 +466,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (hRSI : RSI < w.heap.size) (hRSIk : (w.objEntry RSI).kind.isPlain = true)
     (hRSIt : (w.objEntry RSI).props.get? (.str (JSStr.ofString "T")) = some (.data tv true te tc))
     (hRDSI : RDSI < w.heap.size) (hRDSIk : (w.objEntry RDSI).kind.isPlain = true)
-    (hRDSIp : (w.objEntry RDSI).props.get? (.str (JSStr.ofString "p")) = some (.data pv true pe pc))
+    (hRDSIp : (w.objEntry RDSI).props.get? (.str (JSStr.ofString "p")) = some (.data pv true rpe rpc))
     (dTD : RSI ≠ RDSI) (dTE : RSI ≠ fD) (dDE : RDSI ≠ fD)
     (hGKP : bG[JSStr.ofString "internalPropsKey"]? = some bdKP) (hGKPv : bdKP.value = some (.str kP))
     (hGKPm : bdKP.mutable = true)
@@ -519,7 +536,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (hOn : ReactClickContract.OnClickOf w g X H)
     (hfpH : ∀ p ∈ fpH.binds, p.1 < w.envs.size ∧ (p.1 = g → p.2 ∉ [JSStr.ofString "isInsideEventHandler",
       JSStr.ofString "restoreTarget", JSStr.ofString "restoreQueue", JSStr.ofString "clearIfContinuousEvent",
-      JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals"]))
+      JSStr.ofString "ReactSharedInternals", JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "return_targetInst"]))
     (hfpHp : ∀ p ∈ fpH.props, p.1 ≠ fCI ∧ p ≠ (RSI, .str (JSStr.ofString "T")) ∧ p ≠ (RDSI, .str (JSStr.ofString "p")))
     (hH : ∀ w3 h3 (E' : Value),
       Frame ((ReactDispatchDiscrete.FPD RSI RDSI).union ((ReactDispatchEvent.fpB g).union (fpPlug g))) w w3 →
@@ -533,6 +550,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
       Frame ((ReactDispatchDiscrete.FPD RSI RDSI).union ((ReactDispatchEvent.fpB g).union
         ((ReactBatched.fpI g).union ((ReactClickContract.fpMouse g).union fpH)))) w w' ∧
       ReactFacts.PropIs w' RSI (JSStr.ofString "T") tv ∧ ReactFacts.PropIs w' RDSI (JSStr.ofString "p") pv ∧
+      BindIs w' g (JSStr.ofString "return_targetInst") (.obj X) ∧
       ∃ w0, (∃ w1, (∃ w4, (BindIs w4 g (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
         ∃ w2 e', (∃ v1 w3, P v1 w3 h' ∧ Frame (ReactClickContract.fpMouse g) w3 w2) ∧
           Frame (ReactBatched.fpJ g e') w2 w4) ∧ Frame {} w4 w1) ∧ Frame {} w1 w0) ∧
@@ -542,14 +560,15 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     (dn := .str (JSStr.ofString "click")) (fl := .num (F64.fin false 0 (-1074))) (ct := .obj Ctn) (ne := .obj E)
     (fpE := (ReactDispatchEvent.fpB dDD.env).union
       ((ReactBatched.fpI dDD.env).union ((ReactClickContract.fpMouse dDD.env).union fpH)))
-    (P := fun w0 h' => ∃ w1, (∃ w4, (BindIs w4 dDD.env (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
+    (P := fun w0 h' => BindIs w0 dDD.env (JSStr.ofString "return_targetInst") (.obj X) ∧ ∃ w1, (∃ w4, (BindIs w4 dDD.env (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
         ∃ w2 e', (∃ v1 w3, P v1 w3 h' ∧ Frame (ReactClickContract.fpMouse dDD.env) w3 w2) ∧
           Frame (ReactBatched.fpJ dDD.env e') w2 w4) ∧ Frame {} w4 w1) ∧ Frame {} w1 w0)
     hlt hk (by omega) hcode hcls hmode hG hGe hGST hGSTv hGSD hGSDv hGDE hGDEv hRSI hRSIk hRSIt hRDSI hRDSIk
     hRDSIp hDo ⟨dD, hDk⟩ dTD dTE dDE hHI ?hD ?hfpE ?hfpEp) ?post
   case post =>
-    rintro v w' h' ⟨hv, hfu, hF, hT, hp, w0, hP0, hF0⟩
-    exact ⟨hv, by omega, hF, hT, hp, w0, hP0, hF0⟩
+    rintro v w' h' ⟨hv, hfu, hF, hT, hp, w0, ⟨hR0, hP0⟩, hF0⟩
+    exact ⟨hv, by omega, hF, hT, hp, BindIs.frame hR0 hF0 (bindIs_lt hR0) (by simp [ReactDispatchDiscrete.FPD]),
+      w0, hP0, hF0⟩
   case hfpE =>
     intro p hp
     simp only [Footprint.union, List.mem_append, ReactDispatchEvent.fpB, ReactBatched.fpI,
@@ -557,7 +576,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
     rcases hp with rfl | rfl | (rfl | rfl | rfl) | hp
     all_goals first
       | exact ⟨hG, fun _ => by simp⟩
-      | exact ⟨(hfpH p hp).1, fun hg hm => (hfpH p hp).2 hg (by simp at hm ⊢; simp [hm])⟩
+      | exact ⟨(hfpH p hp).1, fun hg hm => (hfpH p hp).2 hg (by simp only [List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢; rcases hm with h | h <;> simp [h])⟩
   case hfpEp =>
     intro p hp
     simp only [Footprint.union, List.mem_append, ReactDispatchEvent.fpB, ReactBatched.fpI,
@@ -606,7 +625,7 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
         simp [ReactDispatchDiscrete.FPD] at hp
         rcases hp with rfl | rfl <;> simp [Ne.symm hkPT.1, Ne.symm hkPT.2]))
       (fun p hp => ⟨Nat.lt_of_lt_of_le (hfpH p hp).1 hF1.envs_le, fun hg hm => (hfpH p hp).2 hg
-        (by simp only [List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢; rcases hm with h | h | h | h <;> simp [h])⟩)
+        (by simp only [List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢; rcases hm with h | h | h | h | h <;> simp [h])⟩)
       (fun p hp => (hfpHp p hp).1)
       (fun w3 h3 E' hF3 hI3 hfu3 => hH w3 h3 E' (frame_trans hF1 hF3)
         (ReactFacts.PropIs.frame hT1 hF3 (hl1 _ hRSI) (by simp [fpPlug, Footprint.union, ReactDispatchEvent.fpB,
@@ -614,8 +633,8 @@ theorem click_bubble {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : EnvI
         (ReactFacts.PropIs.frame hp1 hF3 (hl1 _ hRDSI) (by simp [fpPlug, Footprint.union, ReactDispatchEvent.fpB,
           ReactBatched.fpI, ReactClickContract.fpMouse])) hI3 hfu3)) ?postD
     case postD =>
-      rintro v w' h' ⟨hv, hfu, hF, w0, hP0, hF0⟩
-      exact ⟨hF, by omega, w0, hP0, hF0⟩
+      rintro v w' h' ⟨hv, hfu, hR, hF, w0, hP0, hF0⟩
+      exact ⟨hF, by omega, hR, w0, hP0, hF0⟩
 
 set_option maxRecDepth 40000 in
 set_option maxHeartbeats 16000000 in
@@ -781,6 +800,7 @@ theorem event_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     WP eng answer (m + 5) h (callImpl eng (.obj fo) t
       #[.str (JSStr.ofString "click"), .num (F64.fin false 4503599627370496 (-50)), .obj Ctn, .obj E]) w fun v w' h' =>
       v = .undefined ∧ w.fuel ≤ w'.fuel + 3 * (K + CC + 2000) + 100 ∧
+      BindIs w' g (JSStr.ofString "return_targetInst") (.obj X) ∧
       Frame ((ReactDispatchEvent.fpB g).union
         ((ReactBatched.fpI g).union {})) w w' ∧
       ∃ w1, (∃ w4, (BindIs w4 g (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
@@ -793,8 +813,8 @@ theorem event_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     hlt hk hf hcode hcls hmode hG hGe hGN hGNv hGE hGEv hGP hGPv hGCI hGCIv hEo ⟨dE, hEk⟩ hPo ⟨dP, hPk⟩
     hCIo ⟨dCI, hCIk⟩ hHI ?hB ?hP ?hfpP ?hfpPp ?hC) ?post
   case post =>
-    rintro v w' h' ⟨hv, hfu, hF, w1, hP1, hF1⟩
-    exact ⟨hv, hfu, hF, w1, hP1, hF1⟩
+    rintro v w' h' ⟨hv, hfu, hF, hR, w1, hP1, hF1⟩
+    exact ⟨hv, hfu, hR, hF, w1, hP1, hF1⟩
   case hB =>
     intro w1 h1 hHI1 hF1 hfu1
     have eo : ∀ o, o < w.heap.size → w1.objEntry o = w.objEntry o := fun o ho => obj_frame0 hF1 rfl ho
@@ -860,7 +880,7 @@ theorem click_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     {bG : HashMap JSStr Binding} {oG : Option EnvId}
     {bdST bdSD bdDE bdKP bdN bdE bdP bdCI bdT bdB bdR bdC bdNM bdK bdBU bdI bdRT bdRQ : Binding}
     {fo fD fE fP fCI fT fBT fC fN fBU E B X XA C Rt SN Ctn : ObjId}
-    {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {RSI RDSI : ObjId} {tv pv : Value} {te tc pe pc : Bool} {kP : JSStr}
+    {dDD dD dE dP dCI dT dBT dC dN dBU : FuncData} {k : JSStr} {t : Value} {K : Nat} {RSI RDSI : ObjId} {tv pv : Value} {te tc rpe rpc : Bool} {kP : JSStr}
     {bw be bc xw xe xc aw ae ac yw ye yc cw ce cc dw de dc rw re rc qw qe qc pw pe pc sw se sc : Bool}
     (hCap : ReactClickContract.Capture eng answer CC)
     (hlt : fo < w.heap.size) (hk : (w.objEntry fo).kind = .func dDD) (hf : 3 * (K + CC + 2000) + 400 ≤ w.fuel)
@@ -875,7 +895,7 @@ theorem click_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     (hRSI : RSI < w.heap.size) (hRSIk : (w.objEntry RSI).kind.isPlain = true)
     (hRSIt : (w.objEntry RSI).props.get? (.str (JSStr.ofString "T")) = some (.data tv true te tc))
     (hRDSI : RDSI < w.heap.size) (hRDSIk : (w.objEntry RDSI).kind.isPlain = true)
-    (hRDSIp : (w.objEntry RDSI).props.get? (.str (JSStr.ofString "p")) = some (.data pv true pe pc))
+    (hRDSIp : (w.objEntry RDSI).props.get? (.str (JSStr.ofString "p")) = some (.data pv true rpe rpc))
     (dTD : RSI ≠ RDSI) (dTE : RSI ≠ fD) (dDE : RDSI ≠ fD)
     (hGKP : bG[JSStr.ofString "internalPropsKey"]? = some bdKP) (hGKPv : bdKP.value = some (.str kP))
     (hGKPm : bdKP.mutable = true)
@@ -949,6 +969,7 @@ theorem click_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
       Frame ((ReactDispatchDiscrete.FPD RSI RDSI).union ((ReactDispatchEvent.fpB g).union
         ((ReactBatched.fpI g).union {}))) w w' ∧
       ReactFacts.PropIs w' RSI (JSStr.ofString "T") tv ∧ ReactFacts.PropIs w' RDSI (JSStr.ofString "p") pv ∧
+      BindIs w' g (JSStr.ofString "return_targetInst") (.obj X) ∧
       ∃ w0, (∃ w1, (∃ w4, (BindIs w4 g (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
         ∃ w2 e', HI h' ∧ Frame (ReactBatched.fpJ g e') w2 w4) ∧ Frame {} w4 w1) ∧ Frame {} w1 w0) ∧
         Frame (ReactDispatchDiscrete.FPD RSI RDSI) w0 w' := by
@@ -957,13 +978,14 @@ theorem click_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
     (dn := .str (JSStr.ofString "click")) (fl := .num (F64.fin false 4503599627370496 (-50))) (ct := .obj Ctn) (ne := .obj E)
     (fpE := (ReactDispatchEvent.fpB dDD.env).union
       ((ReactBatched.fpI dDD.env).union {}))
-    (P := fun w0 h' => ∃ w1, (∃ w4, (BindIs w4 dDD.env (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
+    (P := fun w0 h' => BindIs w0 dDD.env (JSStr.ofString "return_targetInst") (.obj X) ∧ ∃ w1, (∃ w4, (BindIs w4 dDD.env (JSStr.ofString "isInsideEventHandler") (.bool false) ∧
         ∃ w2 e', HI h' ∧ Frame (ReactBatched.fpJ dDD.env e') w2 w4) ∧ Frame {} w4 w1) ∧ Frame {} w1 w0)
     hlt hk (by omega) hcode hcls hmode hG hGe hGST hGSTv hGSD hGSDv hGDE hGDEv hRSI hRSIk hRSIt hRDSI hRDSIk
     hRDSIp hDo ⟨dD, hDk⟩ dTD dTE dDE hHI ?hD ?hfpE ?hfpEp) ?post
   case post =>
-    rintro v w' h' ⟨hv, hfu, hF, hT, hp, w0, hP0, hF0⟩
-    exact ⟨hv, by omega, hF, hT, hp, w0, hP0, hF0⟩
+    rintro v w' h' ⟨hv, hfu, hF, hT, hp, w0, ⟨hR0, hP0⟩, hF0⟩
+    exact ⟨hv, by omega, hF, hT, hp, BindIs.frame hR0 hF0 (bindIs_lt hR0) (by simp [ReactDispatchDiscrete.FPD]),
+      w0, hP0, hF0⟩
   case hfpE =>
     intro p hp
     simp only [Footprint.union, List.mem_append, ReactDispatchEvent.fpB, ReactBatched.fpI, List.mem_cons,
@@ -1013,8 +1035,8 @@ theorem click_capture {m : Nat} {h : σ} {HI : σ → Prop} {w : State} {g : Env
       (domRead2_framed hTg hF1) (domRead2_framed hCU hF1) (domRead2_framed hNT hF1) hHI1
       ) ?postD
     case postD =>
-      rintro v w' h' ⟨hv, hfu, hF, w0, hP0, hF0⟩
-      exact ⟨hF, by omega, w0, hP0, hF0⟩
+      rintro v w' h' ⟨hv, hfu, hR, hF, w0, hP0, hF0⟩
+      exact ⟨hF, by omega, hR, w0, hP0, hF0⟩
 
 end
 

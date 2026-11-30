@@ -65,7 +65,8 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hP : ∀ w h1, HI h1 → Frame (fpB d.env) s w → K ≤ w.fuel →
       WP eng answer (n + 1) h1 (callImpl eng (.obj fP) .undefined #[dn, fl, ne, tI, ct]) w fun v w' h' =>
         Frame fpP w w' ∧ w.fuel ≤ w'.fuel + K ∧ P w' h')
-    (hfpP : ∀ p ∈ fpP.binds, p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "clearIfContinuousEvent"]))
+    (hfpP : ∀ p ∈ fpP.binds, p.1 < s.envs.size ∧ (p.1 = d.env → p.2 ∉ [JSStr.ofString "clearIfContinuousEvent",
+      JSStr.ofString "return_targetInst"]))
     (hfpPp : ∀ p ∈ fpP.props, p.1 ≠ fC)
     -- (`clearIfContinuousEvent(domEventName, nativeEvent)`: a click is not continuous)
     (hC : ∀ w h1, Frame ((fpB d.env).union fpP) s w → K ≤ w.fuel →
@@ -73,6 +74,7 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
         Frame {} w w' ∧ w.fuel ≤ w'.fuel + K ∧ h' = h1) :
     WP eng answer (n + 2) h (callImpl eng (.obj fo) t #[dn, fl, ct, ne]) s fun v w h' =>
       v = .undefined ∧ s.fuel ≤ w.fuel + 3 * K + 100 ∧ Frame ((fpB d.env).union fpP) s w ∧
+      BindIs w d.env (JSStr.ofString "return_targetInst") tI ∧
       ∃ w1, P w1 h' ∧ Frame {} w1 w := by
   apply wp_callGen DEVGen.dispatchEvent_eq (by decide) hlt hk (by omega) hcls hmode
     (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
@@ -106,6 +108,7 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     first | exact hGe | simp [hGe])
   have bP := hbw1 (JSStr.ofString "dispatchEventForPluginEventSystem") (by simp [fpB])
   have bC := hbw1 (JSStr.ofString "clearIfContinuousEvent") (by simp [fpB])
+  have hT1' := hT1
   obtain ⟨bm, o, bdR, hdR, hbR, hvR, -⟩ := hT1
   have ebR : bm = bw1 := by rw [hd1] at hdR; simp only [Option.some.injEq, Prod.mk.injEq] at hdR; exact hdR.1.symm
   rw [ebR] at hbR
@@ -138,7 +141,10 @@ theorem dev_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
   case preC => unfold fpB; frame_go' [fpB]
   rintro v3 w3 h3 ⟨hF3, hfu3, rfl⟩
   js_until [] [FDI.fdiCtx, Sem.inner]
-  refine ⟨by simp at hfu1 hfu2 hfu3 ⊢; omega, ?fr, w2, hP2, frame_restore hF3 s⟩
+  refine ⟨by simp at hfu1 hfu2 hfu3 ⊢; omega, ?fr, ?bR, w2, hP2, frame_restore hF3 s⟩
+  case bR =>
+    rw [ReactFacts.bindIs_restore]
+    exact BindIs.frame (BindIs.frame (BindIs.setEnv_other hT1' e1' _) hF2 (by simp; omega) (fun hm => (hfpP _ hm).2 rfl (by simp))) hF3 hGd2 (by simp)
   refine frame_restore (frame_then_empty (frame_mono (frame_trans (fp1 := fpB d.env) ?pre hF2) ?mb ?mp ?mj) hF3) s
   case pre => unfold fpB; frame_go' [fpB]
   case mb => intro p hp; simpa [Footprint.union, fpB] using hp
