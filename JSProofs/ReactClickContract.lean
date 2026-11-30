@@ -13,8 +13,10 @@ docs/react-proofs.md ("React's dispatch as a contract").
 The contracts are stated for any element whose fiber `X` is a host component (tag 5) whose DOM node's React props
 `Pr` have an `onClick` function `H` (not a disabled control's: no `disabled` prop), not for the counter alone:
 - the bubble pass (`eventSystemFlags` 0): `H` is called once, with `this` undefined and some event object, two
-  levels below the closure; outside `H`, nothing that existed before is written (the synthetic event, the dispatch
-  queue and the listener records are new objects), no job is queued, the host is only read;
+  levels below the closure; outside `H`, what existed before is written only in `fpMouse`: the synthetic mouse event's
+  `movementX`/`movementY` keep the last native event and its movement in react-dom's `lastMouseEvent`,
+  `lastMovementX`, `lastMovementY` (found by the page check; the synthetic event, the dispatch queue and the listener
+  records are new objects); no job is queued, the host is only read;
 - the capture pass (flags 4): no `onClickCapture` (assumed absent), nothing called, nothing written.
 -/
 
@@ -47,21 +49,26 @@ structure OnClickOf (s : State) (g : EnvId) (X H : ObjId) : Prop where
     (s.objEntry Pr).props.get? (.str "disabled") = none ∧
     (∃ dH, (s.objEntry H).kind = .func dH)
 
+/-- What the bubble pass's synthetic mouse event writes: react-dom's last mouse event and its movement. -/
+def fpMouse (g : EnvId) : Footprint :=
+  ⟨[(g, JSStr.ofString "lastMouseEvent"), (g, JSStr.ofString "lastMovementX"), (g, JSStr.ofString "lastMovementY")],
+    [], false⟩
+
 section
 variable (eng : Engine) {σ : Type} (answer : HostAnswer σ)
 
 /-- **ASSUMPTION (the bubble pass)**: the closure of a click's bubble dispatch (flags 0) on an element with a click
-handler `H` calls `H` (two levels down, with some event, `this` undefined) from a state framed from the start by an
-empty footprint, with all but `C` of the fuel; whatever `H` leads to (`P`), the closure ends after it within an empty
-footprint, returning undefined. -/
+handler `H` calls `H` (two levels down, with some event, `this` undefined) from a state framed from the start by
+`fpMouse`, with all but `C` of the fuel; whatever `H` leads to (`P`), the closure ends after it within `fpMouse`,
+returning undefined. -/
 def Bubble (C : Nat) : Prop :=
   ∀ (m : Nat) (s : State) (h : σ) (F X H : ObjId) (e g : EnvId) (ne : Value) (K : Nat)
     (P : Value → State → σ → Prop),
     Closure s F e g X (F64.fin false 0 (-1074)) ne → OnClickOf s g X H → K + C ≤ s.fuel →
-    (∀ w h1 (E : Value), Frame {} s w → K ≤ w.fuel →
+    (∀ w h1 (E : Value), Frame (fpMouse g) s w → K ≤ w.fuel →
       WP eng answer m h1 (callImpl eng (.obj H) .undefined #[E]) w P) →
     WP eng answer (m + 2) h (callImpl eng (.obj F) .undefined #[.undefined]) s fun v w h' =>
-      v = .undefined ∧ s.fuel ≤ w.fuel + K + C ∧ ∃ v1 w1, P v1 w1 h' ∧ Frame {} w1 w
+      v = .undefined ∧ s.fuel ≤ w.fuel + K + C ∧ ∃ v1 w1, P v1 w1 h' ∧ Frame (fpMouse g) w1 w
 
 /-- **ASSUMPTION (the capture pass)**: the closure of a click's capture dispatch (flags 4) on an element without an
 `onClickCapture` handler calls nothing and writes nothing that existed, reading the host only. -/
