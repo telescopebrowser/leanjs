@@ -41,7 +41,7 @@ theorem rup_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s :
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 20 ≤ s.fuel)
     (hcode : d.code = RULGen.resolveUpdatePriority_func) (hcls : d.isClassCtor = false)
     (hmode : d.thisMode = .strict)
-    (hG : d.env < s.envs.size) (hGe : s.envEntry d.env = .decl bG oG)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
     (hGb : bG[JSStr.ofString "ReactDOMSharedInternals"]? = some bdI) (hGv : bdI.value = some (.obj I))
     (hI : I < s.heap.size) (hIk : (s.objEntry I).kind.isPlain = true)
     (hIp : (s.objEntry I).props.get? (.str "p") = some (.data (.num p) wp ep cp))
@@ -74,7 +74,7 @@ theorem rul_spec {n : Nat} {h : σ} {fo fR : ObjId} {d dR : FuncData} {t : Value
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 40 ≤ s.fuel)
     (hcode : d.code = RULGen.requestUpdateLane_func) (hcls : d.isClassCtor = false)
     (hmode : d.thisMode = .strict)
-    (hG : d.env < s.envs.size) (hGe : s.envEntry d.env = .decl bG oG)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
     (hGI : bG[JSStr.ofString "ReactDOMSharedInternals"]? = some bdI) (hGIv : bdI.value = some (.obj I))
     (hGS : bG[JSStr.ofString "ReactSharedInternals"]? = some bdS) (hGSv : bdS.value = some (.obj S))
     (hGE : bG[JSStr.ofString "executionContext"]? = some bdE) (hGEv : bdE.value = some (.num ec))
@@ -105,7 +105,7 @@ theorem rul_spec {n : Nat} {h : σ} {fo fR : ObjId} {d dR : FuncData} {t : Value
     hS, hSk, hST, FDI.fdiCtx, Sem.inner]
   -- (the call `resolveUpdatePriority()`: its theorem, in this body's state)
   refine ⟨by simp [CallableC, hR, hRk], ?_⟩
-  have hGd' : (bodyState s fo d t #[]).envEntry dR.env = .decl bG oG := by
+  have hGd' : Scope.declLike? ((bodyState s fo d t #[]).envEntry dR.env) = some (bG, oG) := by
     rw [hRenv, bodyState_envEntry_lt _ _ _ _ _ _ hG, hGe]
   refine wp_mono (rup_spec (by simpa using hR) (by simpa using hRk) (by simp; omega) hRcode hRcls hRmode
     (by simpa [hRenv] using hG1) hGd' hGI hGIv (by simpa using hI) (by simpa using hIk) (by simpa using hIp) hp) ?_

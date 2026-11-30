@@ -26,7 +26,7 @@ structure ClickPre (eng : Engine) (fn : BuiltinFn) (fo fL fR fD : ObjId) (d dL d
   hcls : d.isClassCtor = false
   hmode : d.thisMode = .strict
   hG : d.env < s.envs.size
-  hGe : s.envEntry d.env = .decl bG oG
+  hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG)
   hGL : bG[JSStr.ofString "requestUpdateLane"]? = some bdL
   hGLv : bdL.value = some (.obj fL)
   hGD : bG[JSStr.ofString "dispatchSetStateInternal"]? = some bdD
@@ -255,6 +255,239 @@ structure ClickPre (eng : Engine) (fn : BuiltinFn) (fo fL fR fD : ObjId) (d dL d
   hfn : eng.builtins[k_bQ.id]? = some fn
   hqj : QueueJob.QueuesJob fn k_fQ k_bQ
 
+/-- `ClickPre` at the click's start: but the event's priority and transition (and the facts about them), which the
+dispatch sets before `setN` runs. -/
+structure ClickPre0 (eng : Engine) (fn : BuiltinFn) (fo fL fR fD : ObjId) (d dL dR : FuncData) (s : State) (bG : HashMap JSStr Binding) (oG : Option EnvId) (bdI bdS bdE bdR bdL bdD : Binding) (I S : ObjId) (ec : F64) (dD : FuncData) (F Q : ObjId) (a : Value) (bdRP bdC : Binding) (fI : ObjId) (dI : FuncData) (Alt : ObjId) (aw ae ac : Bool) (fe fc xe xc rw re rc sw se sc : Bool) (fB : ObjId) (dB : FuncData) (cur : F64) (bdO : Binding) (fO : ObjId) (bdOb : BuiltinData) (fH fEU fGR fS fT : ObjId) (dH dEU dGR : FuncData) (bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding) (A Rf Root : ObjId) (L c : F64) (lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool) (v0 v1 v2 v3 : Value) (e0 e1 e2 e3 c0 c1 c2 c3 : Bool) (dS dT : FuncData) (k_bdW k_bdM k_bdX k_bdE : Binding) (k_fM k_fE : ObjId) (k_dM : FuncData) (k_dE : FuncData) (k_pl k_ec : F64) (k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool) (k_u k_i k_wv : Value) (k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding) (k_fS k_fQ : ObjId) (k_dS : FuncData) (k_bQ : BuiltinData) (k_ne k_nw k_nc : Bool) : Prop where
+  hlt : fo < s.heap.size
+  hk : (s.objEntry fo).kind = .func d
+  hcode : d.code = DSSGen.dispatchSetState_func
+  hcls : d.isClassCtor = false
+  hmode : d.thisMode = .strict
+  hG : d.env < s.envs.size
+  hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG)
+  hGL : bG[JSStr.ofString "requestUpdateLane"]? = some bdL
+  hGLv : bdL.value = some (.obj fL)
+  hGD : bG[JSStr.ofString "dispatchSetStateInternal"]? = some bdD
+  hGDv : bdD.value = some (.obj fD)
+  hGI : bG[JSStr.ofString "ReactDOMSharedInternals"]? = some bdI
+  hGIv : bdI.value = some (.obj I)
+  hGS : bG[JSStr.ofString "ReactSharedInternals"]? = some bdS
+  hGSv : bdS.value = some (.obj S)
+  hGE : bG[JSStr.ofString "executionContext"]? = some bdE
+  hGEv : bdE.value = some (.num ec)
+  hGR : bG[JSStr.ofString "resolveUpdatePriority"]? = some bdR
+  hGRv : bdR.value = some (.obj fR)
+  hec : isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd ec (F64.fin false 4503599627370496 (-51)))) = true
+  hL : fL < s.heap.size
+  hLk : (s.objEntry fL).kind = .func dL
+  hLcode : dL.code = RULGen.requestUpdateLane_func
+  hLcls : dL.isClassCtor = false
+  hLmode : dL.thisMode = .strict
+  hLenv : dL.env = d.env
+  hR : fR < s.heap.size
+  hRk : (s.objEntry fR).kind = .func dR
+  hRcode : dR.code = RULGen.resolveUpdatePriority_func
+  hRcls : dR.isClassCtor = false
+  hRmode : dR.thisMode = .strict
+  hRenv : dR.env = d.env
+  hI : I < s.heap.size
+  hIk : (s.objEntry I).kind.isPlain = true
+  hS : S < s.heap.size
+  hSk : (s.objEntry S).kind.isPlain = true
+  hD_lt : fD < s.heap.size
+  hD_k : (s.objEntry fD).kind = .func dD
+  hD_code : dD.code = DSSIGen.dispatchSetStateInternal_func
+  hD_cls : dD.isClassCtor = false
+  hD_mode : dD.thisMode = .strict
+  hD_G : dD.env < s.envs.size
+  hD_Ge : Scope.declLike? (s.envEntry dD.env) = some (bG, oG)
+  hD_GI : bG[JSStr.ofString "isRenderPhaseUpdate"]? = some bdRP
+  hD_GIv : bdRP.value = some (.obj fI)
+  hD_I : fI < s.heap.size
+  hD_Ik : (s.objEntry fI).kind = .func dI
+  hD_Icode : dI.code = IRPUGen.isRenderPhaseUpdate_func
+  hD_Icls : dI.isClassCtor = false
+  hD_Imode : dI.thisMode = .strict
+  hD_Ienv : dI.env = dD.env
+  hD_GC : bG[JSStr.ofString "currentlyRenderingFiber"]? = some bdC
+  hD_GCv : bdC.value = some .null
+  hD_F : F < s.heap.size
+  hD_Fk : (s.objEntry F).kind.isPlain = true
+  hD_Fa : (s.objEntry F).props.get? (.str "alternate") = some (.data (.obj Alt) aw ae ac)
+  hD_Fl : (s.objEntry F).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true fe fc)
+  hD_X : Alt < s.heap.size
+  hD_Xk : (s.objEntry Alt).kind.isPlain = true
+  hD_Xl : (s.objEntry Alt).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true xe xc)
+  hD_Q : Q < s.heap.size
+  hD_Qk : (s.objEntry Q).kind.isPlain = true
+  hD_Qr : (s.objEntry Q).props.get? (.str "lastRenderedReducer") = some (.data (.obj fB) rw re rc)
+  hD_Qs : (s.objEntry Q).props.get? (.str "lastRenderedState") = some (.data (.num cur) sw se sc)
+  hD_B : fB < s.heap.size
+  hD_Bk : (s.objEntry fB).kind = .func dB
+  hD_Bcode : dB.code = BSRGen.basicStateReducer_func
+  hD_Bcls : dB.isClassCtor = false
+  hD_Bmode : dB.thisMode = .strict
+  hD_A : ∀ o, a ≠ .obj o
+  hD_GO : bG[JSStr.ofString "objectIs"]? = some bdO
+  hD_GOv : bdO.value = some (.obj fO)
+  hD_O : fO < s.heap.size
+  hD_Ok : (s.objEntry fO).kind = .builtin bdOb
+  hD_Otab : eng.builtins[bdOb.id]? = some objectIs
+  hD_neq : sameValue a (.num cur) = false
+  hD_GH : bG[JSStr.ofString "enqueueConcurrentHookUpdate"]? = some bdH
+  hD_GHv : bdH.value = some (.obj fH)
+  hD_H : fH < s.heap.size
+  hD_Hk : (s.objEntry fH).kind = .func dH
+  hD_Hcode : dH.code = ECHUGen.enqueueConcurrentHookUpdate_func
+  hD_Hcls : dH.isClassCtor = false
+  hD_Hmode : dH.thisMode = .strict
+  hD_Henv : dH.env = dD.env
+  hD_GEU : bG[JSStr.ofString "enqueueUpdate$1"]? = some bdEU
+  hD_GEUv : bdEU.value = some (.obj fEU)
+  hD_GGR : bG[JSStr.ofString "getRootForUpdatedFiber"]? = some bdGR
+  hD_GGRv : bdGR.value = some (.obj fGR)
+  hD_EU : fEU < s.heap.size
+  hD_EUk : (s.objEntry fEU).kind = .func dEU
+  hD_EUcode : dEU.code = EUGen.fn0_func
+  hD_EUcls : dEU.isClassCtor = false
+  hD_EUmode : dEU.thisMode = .strict
+  hD_EUenv : dEU.env = dD.env
+  hD_GA : bG[JSStr.ofString "concurrentQueues"]? = some bdA
+  hD_GAv : bdA.value = some (.obj A)
+  hD_GQI : bG[JSStr.ofString "concurrentQueuesIndex"]? = some bdQI
+  hD_GQIv : bdQI.value = some (.num (F64.fin false 0 (-1074)))
+  hD_GQIm : bdQI.mutable = true
+  hD_GL : bG[JSStr.ofString "concurrentlyUpdatedLanes"]? = some bdUL
+  hD_GLv : bdUL.value = some (.num c)
+  hD_GLm : bdUL.mutable = true
+  hD_A' : A < s.heap.size
+  hD_Ak : (s.objEntry A).kind = .array
+  hD_A0 : (s.objEntry A).props.get? (.str "0") = some (.data v0 true e0 c0)
+  hD_A1 : (s.objEntry A).props.get? (.str "1") = some (.data v1 true e1 c1)
+  hD_A2 : (s.objEntry A).props.get? (.str "2") = some (.data v2 true e2 c2)
+  hD_A3 : (s.objEntry A).props.get? (.str "3") = some (.data v3 true e3 c3)
+  hD_AL : (s.objEntry A).props.get? (.str "length") = some (.data (.num L) lw le lc)
+  hD_L4 : 4 ≤ (Conv.toNat? L).getD 0
+  hD_FA : F ≠ A
+  hD_XA : Alt ≠ A
+  hD_XF : Alt ≠ F
+  hD_GRo : fGR < s.heap.size
+  hD_GRk : (s.objEntry fGR).kind = .func dGR
+  hD_GRcode : dGR.code = GRFGen.getRootForUpdatedFiber_func
+  hD_GRcls : dGR.isClassCtor = false
+  hD_GRmode : dGR.thisMode = .strict
+  hD_GRenv : dGR.env = dD.env
+  hD_GRA : fGR ≠ A
+  hD_GRF : fGR ≠ F
+  hD_GRX : fGR ≠ Alt
+  hD_GN : bG[JSStr.ofString "nestedUpdateCount"]? = some bdN
+  hD_GNv : bdN.value = some (.num (F64.fin false 0 (-1074)))
+  hD_Fr : (s.objEntry F).props.get? (.str "return") = some (.data (.obj Rf) ow oe oc)
+  hD_R : Rf < s.heap.size
+  hD_Rk : (s.objEntry Rf).kind.isPlain = true
+  hD_RA : Rf ≠ A
+  hD_RF : Rf ≠ F
+  hD_RX : Rf ≠ Alt
+  hD_Rr : (s.objEntry Rf).props.get? (.str "return") = some (.data .null rw' re' rc')
+  hD_Rt : (s.objEntry Rf).props.get? (.str "tag") = some (.data (.num (F64.fin false 6755399441055744 (-51))) tw te tc)
+  hD_Rs : (s.objEntry Rf).props.get? (.str "stateNode") = some (.data (.obj Root) nw ne nc)
+  hD_GS : bG[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdSU
+  hD_GSv : bdSU.value = some (.obj fS)
+  hD_GT : bG[JSStr.ofString "entangleTransitionUpdate"]? = some bdT
+  hD_GTv : bdT.value = some (.obj fT)
+  hD_So : fS < s.heap.size
+  hD_Sk : (s.objEntry fS).kind = .func dS
+  hD_To : fT < s.heap.size
+  hD_Tk : (s.objEntry fT).kind = .func dT
+  hD_SA : fS ≠ A
+  hD_SF : fS ≠ F
+  hD_SX : fS ≠ Alt
+  hD_TA : fT ≠ A
+  hD_TF : fT ≠ F
+  hD_TX : fT ≠ Alt
+  hK_code : dS.code = SUFGen.scheduleUpdateOnFiber_func
+  hK_cls : dS.isClassCtor = false
+  hK_mode : dS.thisMode = .strict
+  hK_GW : bG[JSStr.ofString "workInProgressRoot"]? = some k_bdW
+  hK_GWv : k_bdW.value = some .null
+  hK_GM : bG[JSStr.ofString "markRootUpdated$1"]? = some k_bdM
+  hK_GMv : k_bdM.value = some (.obj k_fM)
+  hK_GX : bG[JSStr.ofString "executionContext"]? = some k_bdX
+  hK_GXv : k_bdX.value = some (.num k_ec)
+  hK_ec : isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num (numberBinOp .bitAnd k_ec (F64.fin false 4503599627370496 (-51)))) = true
+  hK_GE : bG[JSStr.ofString "ensureRootIsScheduled"]? = some k_bdE
+  hK_GEv : k_bdE.value = some (.obj k_fE)
+  hK_Mo : k_fM < s.heap.size
+  hK_Mk : (s.objEntry k_fM).kind = .func k_dM
+  hK_Mcode : k_dM.code = MRUGen.fn0_func
+  hK_Mcls : k_dM.isClassCtor = false
+  hK_Mmode : k_dM.thisMode = .strict
+  hK_Eo : k_fE < s.heap.size
+  hK_Ek : (s.objEntry k_fE).kind = .func k_dE
+  hK_ER : k_fE ≠ Root
+  hK_MR : k_fM ≠ Root
+  hK_R : Root < s.heap.size
+  hK_Rk : (s.objEntry Root).kind.isPlain = true
+  hK_Rc : (s.objEntry Root).props.get? (.str "cancelPendingCommit") = some (.data .null k_cw k_ce k_cc)
+  hK_Rp : (s.objEntry Root).props.get? (.str "pendingLanes") = some (.data (.num k_pl) true k_pe k_pc)
+  hK_Rs : (s.objEntry Root).props.get? (.str "suspendedLanes") = some (.data k_u true k_ue k_uc)
+  hK_Ri : (s.objEntry Root).props.get? (.str "pingedLanes") = some (.data k_i true k_ie k_ic)
+  hK_Rw : (s.objEntry Root).props.get? (.str "warmLanes") = some (.data k_wv true k_we k_wc)
+  hK_Ecode : k_dE.code = ERSGen.ensureRootIsScheduled_func
+  hK_Ecls : k_dE.isClassCtor = false
+  hK_Emode : k_dE.thisMode = .strict
+  hK_Eenv : k_dE.env = dS.env
+  hK_GF : bG[JSStr.ofString "firstScheduledRoot"]? = some k_bdF
+  hK_GFm : k_bdF.mutable = true
+  hK_GFv : k_bdF.value.isSome = true
+  hK_GL : bG[JSStr.ofString "lastScheduledRoot"]? = some k_bdL
+  hK_GLm : k_bdL.mutable = true
+  hK_GLv : k_bdL.value = some .null
+  hK_GP : bG[JSStr.ofString "mightHavePendingSyncWork"]? = some k_bdMP
+  hK_GPm : k_bdMP.mutable = true
+  hK_GPv : k_bdMP.value.isSome = true
+  hK_GD : bG[JSStr.ofString "didScheduleMicrotask"]? = some k_bdD
+  hK_GDm : k_bdD.mutable = true
+  hK_GDv : k_bdD.value = some (.bool false)
+  hK_GS : bG[JSStr.ofString "scheduleImmediateRootScheduleTask"]? = some k_bdS
+  hK_GSv : k_bdS.value = some (.obj k_fS)
+  hK_So : k_fS < s.heap.size
+  hK_Sk : (s.objEntry k_fS).kind = .func k_dS
+  hK_SR : k_fS ≠ Root
+  hK_Rn : (s.objEntry Root).props.get? (.str "next") = some (.data .null k_nw k_ne k_nc)
+  hK_Scode : k_dS.code = SIRGen.scheduleImmediateRootScheduleTask_func
+  hK_Scls : k_dS.isClassCtor = false
+  hK_Smode : k_dS.thisMode = .strict
+  hK_Senv : k_dS.env = dS.env
+  hK_GQ : bG[JSStr.ofString "scheduleMicrotask"]? = some k_bdQ
+  hK_GQv : k_bdQ.value = some (.obj k_fQ)
+  hK_Qo : k_fQ < s.heap.size
+  hK_Qk : (s.objEntry k_fQ).kind = .builtin k_bQ
+  hK_QR : k_fQ ≠ Root
+  hK_P : ((s.realms[k_dS.realm]!).intrinsics["%Function.prototype%"]?).isSome = true
+  hK_env : dS.env = dD.env
+  hX_MA : k_fM ≠ A
+  hX_MF : k_fM ≠ F
+  hX_MX : k_fM ≠ Alt
+  hX_EA : k_fE ≠ A
+  hX_EF : k_fE ≠ F
+  hX_EX : k_fE ≠ Alt
+  hX_SA : k_fS ≠ A
+  hX_SF : k_fS ≠ F
+  hX_SX : k_fS ≠ Alt
+  hX_QA : k_fQ ≠ A
+  hX_QF : k_fQ ≠ F
+  hX_QX : k_fQ ≠ Alt
+  hX_RA : Root ≠ A
+  hX_RF : Root ≠ F
+  hX_RX : Root ≠ Alt
+  hX_TR : fT ≠ Root
+  hT_code : dT.code = ETUGen.entangleTransitionUpdate_func
+  hT_cls : dT.isClassCtor = false
+  hT_mode : dT.thisMode = .strict
+  hfn : eng.builtins[k_bQ.id]? = some fn
+  hqj : QueueJob.QueuesJob fn k_fQ k_bQ
+
 theorem cfalse {α : Type} [BEq α] [LawfulBEq α] {x : α} {l : List α} (h : x ∉ l) : l.contains x = false := by
   cases hc : l.contains x
   · rfl
@@ -264,14 +497,14 @@ set_option maxRecDepth 40000 in
 set_option maxHeartbeats 8000000 in
 /-- **Through a frame** that writes none of the bindings and properties `setN` reads, but the event's priority and
 transition (their new values `p'`, null at the end). -/
-theorem ClickPre.frame {eng : Engine} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d dL dR : FuncData} {s : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdS bdE bdR bdL bdD : Binding} {I S : ObjId} {p ec : F64} {wp ep cp wt et ct : Bool} {dD : FuncData} {F Q : ObjId} {a : Value} {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool} {fe fc xe xc rw re rc sw se sc : Bool} {fB : ObjId} {dB : FuncData} {cur : F64} {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData} {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding} {A Rf Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value} {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {dS dT : FuncData} {k_bdW k_bdM k_bdX k_bdE : Binding} {k_fM k_fE : ObjId} {k_dM : FuncData} {k_dE : FuncData} {k_pl k_ec : F64} {k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool} {k_u k_i k_wv : Value} {k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding} {k_fS k_fQ : ObjId} {k_dS : FuncData} {k_bQ : BuiltinData} {k_ne k_nw k_nc : Bool} {w : State} {fp : Footprint}
-    (hC : ClickPre eng fn fo fL fR fD d dL dR s bG oG bdI bdS bdE bdR bdL bdD I S p ec wp ep cp wt et ct dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc) (hF : Frame fp s w) (hsame : dD.env = d.env)
+theorem ClickPre0.frame {eng : Engine} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d dL dR : FuncData} {s : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdS bdE bdR bdL bdD : Binding} {I S : ObjId} {ec : F64} {dD : FuncData} {F Q : ObjId} {a : Value} {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool} {fe fc xe xc rw re rc sw se sc : Bool} {fB : ObjId} {dB : FuncData} {cur : F64} {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData} {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding} {A Rf Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value} {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {dS dT : FuncData} {k_bdW k_bdM k_bdX k_bdE : Binding} {k_fM k_fE : ObjId} {k_dM : FuncData} {k_dE : FuncData} {k_pl k_ec : F64} {k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool} {k_u k_i k_wv : Value} {k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding} {k_fS k_fQ : ObjId} {k_dS : FuncData} {k_bQ : BuiltinData} {k_ne k_nw k_nc : Bool} {w : State} {fp : Footprint}
+    (hC : ClickPre0 eng fn fo fL fR fD d dL dR s bG oG bdI bdS bdE bdR bdL bdD I S ec dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc) (hF : Frame fp s w) (hsame : dD.env = d.env)
     (hb : ∀ q ∈ fp.binds, q.2 ∉ [JSStr.ofString "ReactDOMSharedInternals", JSStr.ofString "ReactSharedInternals", JSStr.ofString "concurrentQueues", JSStr.ofString "concurrentQueuesIndex", JSStr.ofString "concurrentlyUpdatedLanes", JSStr.ofString "currentlyRenderingFiber", JSStr.ofString "didScheduleMicrotask", JSStr.ofString "dispatchSetStateInternal", JSStr.ofString "enqueueConcurrentHookUpdate", JSStr.ofString "enqueueUpdate$1", JSStr.ofString "ensureRootIsScheduled", JSStr.ofString "entangleTransitionUpdate", JSStr.ofString "executionContext", JSStr.ofString "firstScheduledRoot", JSStr.ofString "getRootForUpdatedFiber", JSStr.ofString "isRenderPhaseUpdate", JSStr.ofString "lastScheduledRoot", JSStr.ofString "markRootUpdated$1", JSStr.ofString "mightHavePendingSyncWork", JSStr.ofString "nestedUpdateCount", JSStr.ofString "objectIs", JSStr.ofString "requestUpdateLane", JSStr.ofString "resolveUpdatePriority", JSStr.ofString "scheduleImmediateRootScheduleTask", JSStr.ofString "scheduleMicrotask", JSStr.ofString "scheduleUpdateOnFiber", JSStr.ofString "workInProgressRoot"])
     (hp : ∀ q ∈ fp.props, q ∉ [(F, PropKey.str (JSStr.ofString "alternate")), (F, PropKey.str (JSStr.ofString "lanes")), (Alt, PropKey.str (JSStr.ofString "lanes")), (Q, PropKey.str (JSStr.ofString "lastRenderedReducer")), (Q, PropKey.str (JSStr.ofString "lastRenderedState")), (A, PropKey.str (JSStr.ofString "0")), (A, PropKey.str (JSStr.ofString "1")), (A, PropKey.str (JSStr.ofString "2")), (A, PropKey.str (JSStr.ofString "3")), (A, PropKey.str (JSStr.ofString "length")), (F, PropKey.str (JSStr.ofString "return")), (Rf, PropKey.str (JSStr.ofString "return")), (Rf, PropKey.str (JSStr.ofString "tag")), (Rf, PropKey.str (JSStr.ofString "stateNode")), (Root, PropKey.str (JSStr.ofString "cancelPendingCommit")), (Root, PropKey.str (JSStr.ofString "pendingLanes")), (Root, PropKey.str (JSStr.ofString "suspendedLanes")), (Root, PropKey.str (JSStr.ofString "pingedLanes")), (Root, PropKey.str (JSStr.ofString "warmLanes")), (Root, PropKey.str (JSStr.ofString "next"))])
     (hIp' : PropIs w I (JSStr.ofString "p") (.num (F64.fin false 4503599627370496 (-51))))
     (hST' : PropIs w S (JSStr.ofString "T") .null) :
     ∃ (bG' : HashMap JSStr Binding) (wp' ep' cp' wt' et' ct' : Bool), ClickPre eng fn fo fL fR fD d dL dR w bG' oG bdI bdS bdE bdR bdL bdD I S (F64.fin false 4503599627370496 (-51)) ec wp' ep' cp' wt' et' ct' dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc := by
-  obtain ⟨bG', hd, hag⟩ := decl_frame hF hC.hG hC.hGe
+  obtain ⟨bG', hd, hag⟩ := declLike_frame hF hC.hG hC.hGe
   obtain ⟨ep', cp', hIp2⟩ := hIp'
   obtain ⟨et', ct', hST2⟩ := hST'
   refine ⟨bG', true, ep', cp', true, et', ct', ?_⟩
@@ -321,7 +554,7 @@ theorem ClickPre.frame {eng : Engine} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d 
     hD_cls := hC.hD_cls
     hD_mode := hC.hD_mode
     hD_G := Nat.lt_of_lt_of_le hC.hD_G hF.envs_le
-    hD_Ge := by rw [hsame, hd]; rfl
+    hD_Ge := by rw [hsame]; exact hd
     hD_GI := by rw [hag _ (fun hm => hb _ hm (by simp))]; exact hC.hD_GI
     hD_GIv := hC.hD_GIv
     hD_I := Nat.lt_of_lt_of_le hC.hD_I hF.heap_le
@@ -527,9 +760,9 @@ dispatcher's steps and React's dispatch reach (the event's transition null, its 
 set), calling the `onClick` arrow `H` runs `setN(n + 1)` (`ReactOnClick.onClick_spec`, `ReactClick.click_builtin`
 from `setN`'s premises at the click's start, `ClickPre`, carried there): one job queued, the root scheduled, written
 only `fpClick`. -/
-theorem handler_spec {eng : Engine} {T : ObjId → Prop} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d dL dR : FuncData} {s0 : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdS bdE bdR bdL bdD : Binding} {I S : ObjId} {p ec : F64} {wp ep cp wt et ct : Bool} {dD : FuncData} {F Q : ObjId} {a : Value} {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool} {fe fc xe xc rw re rc sw se sc : Bool} {fB : ObjId} {dB : FuncData} {cur : F64} {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData} {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding} {A Rf Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value} {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {dS dT : FuncData} {k_bdW k_bdM k_bdX k_bdE : Binding} {k_fM k_fE : ObjId} {k_dM : FuncData} {k_dE : FuncData} {k_pl k_ec : F64} {k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool} {k_u k_i k_wv : Value} {k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding} {k_fS k_fQ : ObjId} {k_dS : FuncData} {k_bQ : BuiltinData} {k_ne k_nw k_nc : Bool}
+theorem handler_spec {eng : Engine} {T : ObjId → Prop} {fn : BuiltinFn} {fo fL fR fD : ObjId} {d dL dR : FuncData} {s0 : State} {bG : HashMap JSStr Binding} {oG : Option EnvId} {bdI bdS bdE bdR bdL bdD : Binding} {I S : ObjId} {ec : F64} {dD : FuncData} {F Q : ObjId} {a : Value} {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool} {fe fc xe xc rw re rc sw se sc : Bool} {fB : ObjId} {dB : FuncData} {cur : F64} {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData} {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT : Binding} {A Rf Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value} {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {dS dT : FuncData} {k_bdW k_bdM k_bdX k_bdE : Binding} {k_fM k_fE : ObjId} {k_dM : FuncData} {k_dE : FuncData} {k_pl k_ec : F64} {k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc : Bool} {k_u k_i k_wv : Value} {k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ : Binding} {k_fS k_fQ : ObjId} {k_dS : FuncData} {k_bQ : BuiltinData} {k_ne k_nw k_nc : Bool}
     {H SF : ObjId} {dOC : FuncData} {bK : HashMap JSStr Binding} {oK : Option EnvId} {bdn bds : Binding} {v : F64}
-    (hC : ClickPre eng fn fo fL fR fD d dL dR s0 bG oG bdI bdS bdE bdR bdL bdD I S p ec wp ep cp wt et ct dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc) (hsame : dD.env = d.env)
+    (hC : ClickPre0 eng fn fo fL fR fD d dL dR s0 bG oG bdI bdS bdE bdR bdL bdD I S ec dD F Q a bdRP bdC fI dI Alt aw ae ac fe fc xe xc rw re rc sw se sc fB dB cur bdO fO bdOb fH fEU fGR fS fT dH dEU dGR bdH bdA bdQI bdUL bdN bdEU bdGR bdSU bdT A Rf Root L c lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc v0 v1 v2 v3 e0 e1 e2 e3 c0 c1 c2 c3 dS dT k_bdW k_bdM k_bdX k_bdE k_fM k_fE k_dM k_dE k_pl k_ec k_pe k_pc k_ue k_uc k_ie k_ic k_we k_wc k_ce k_cw k_cc k_u k_i k_wv k_bdF k_bdL k_bdMP k_bdD k_bdS k_bdQ k_fS k_fQ k_dS k_bQ k_ne k_nw k_nc) (hsame : dD.env = d.env)
     (hHo : H < s0.heap.size) (hHk : (s0.objEntry H).kind = .func dOC) (hHcode : dOC.code = ReactCounter.onClickFunc)
     (hHcls : dOC.isClassCtor = false) (hHmode : dOC.thisMode = .lexical)
     (hHG : dOC.env < s0.envs.size) (hHGe : Scope.declLike? (s0.envEntry dOC.env) = some (bK, oK)) (hHne : dOC.env ≠ d.env)

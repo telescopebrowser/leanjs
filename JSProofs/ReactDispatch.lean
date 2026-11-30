@@ -36,7 +36,7 @@ theorem call_spec {n : Nat} {h : σ} {fo fL fR fD : ObjId} {d dL dR : FuncData} 
     {I S : ObjId} {p ec : F64} {wp ep cp wt et ct : Bool} {R : State → σ → Prop}
     (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 60 ≤ s.fuel)
     (hcode : d.code = DSSGen.dispatchSetState_func) (hcls : d.isClassCtor = false) (hmode : d.thisMode = .strict)
-    (hG : d.env < s.envs.size) (hGe : s.envEntry d.env = .decl bG oG)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
     (hGL : bG[JSStr.ofString "requestUpdateLane"]? = some bdL) (hGLv : bdL.value = some (.obj fL))
     (hGD : bG[JSStr.ofString "dispatchSetStateInternal"]? = some bdD) (hGDv : bdD.value = some (.obj fD))
     (hGI : bG[JSStr.ofString "ReactDOMSharedInternals"]? = some bdI) (hGIv : bdI.value = some (.obj I))
@@ -76,7 +76,7 @@ theorem call_spec {n : Nat} {h : σ} {fo fL fR fD : ObjId} {d dL dR : FuncData} 
   js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGL, hGLv, hGD, hGDv, hL, hLk, FDI.fdiCtx, Sem.inner]
   -- (`requestUpdateLane()`: its theorem, then the rest through its frame)
   refine ⟨by simp [CallableC, hL, hLk], ?_⟩
-  have hGd' : (bodyState s fo d t #[fiber, queue, action]).envEntry dL.env = .decl bG oG := by
+  have hGd' : Scope.declLike? ((bodyState s fo d t #[fiber, queue, action]).envEntry dL.env) = some (bG, oG) := by
     rw [hLenv, bodyState_envEntry_lt _ _ _ _ _ _ hG, hGe]
   refine wp_mono (ReactLane.rul_spec (by simpa using hL) (by simpa using hLk) (by simp; omega) hLcode hLcls
     hLmode (by simpa [hLenv] using hG1) hGd' hGI hGIv hGS hGSv hGE hGEv hGR hGRv hec (by simpa using hR)
