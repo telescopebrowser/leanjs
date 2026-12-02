@@ -391,6 +391,616 @@ theorem call_spec {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s 
   js [*, FDI.fdiCtx, Sem.inner]
   all_goals first | rfl | decide
 
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 10000 in
+/-- **`dispatchSetStateInternal` when the setter's fiber still has a lane** (after an odd number of clicks): the eager
+state is not computed; the update is queued, the root found, scheduled and entangled as in `call_spec`. -/
+theorem call_spec_staleF {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId} {F Q : ObjId} {p : F64} {a : Value}
+    {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool}
+    {fe fc xe xc rw re rc sw se sc : Bool} {fl al : F64} {fB : ObjId} {dB : FuncData} {cur : F64}
+    {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData}
+    {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdI bdL bdN bdEU bdGR bdS bdT : Binding}
+    {A R Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value}
+    {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {fpS : Footprint} {dS dT : FuncData} {P : State → σ → Prop} {Rs : State → σ → Prop}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 200 ≤ s.fuel)
+    (hcode : d.code = DSSIGen.dispatchSetStateInternal_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGI : bG[JSStr.ofString "isRenderPhaseUpdate"]? = some bdRP) (hGIv : bdRP.value = some (.obj fI))
+    (hI : fI < s.heap.size) (hIk : (s.objEntry fI).kind = .func dI)
+    (hIcode : dI.code = IRPUGen.isRenderPhaseUpdate_func) (hIcls : dI.isClassCtor = false)
+    (hImode : dI.thisMode = .strict) (hIenv : dI.env = d.env)
+    (hGC : bG[JSStr.ofString "currentlyRenderingFiber"]? = some bdC) (hGCv : bdC.value = some .null)
+    (hF : F < s.heap.size) (hFk : (s.objEntry F).kind.isPlain = true)
+    (hFa : (s.objEntry F).props.get? (.str "alternate") = some (.data (.obj Alt) aw ae ac))
+    -- (a fiber of the pair still has a lane: the eager state is not computed)
+    (hFl : (s.objEntry F).props.get? (.str "lanes") = some (.data (.num fl) true fe fc))
+    (hX : Alt < s.heap.size) (hXk : (s.objEntry Alt).kind.isPlain = true)
+    (hXl : (s.objEntry Alt).props.get? (.str "lanes") = some (.data (.num al) true xe xc))
+    (hz : isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num fl) = false)
+    (hQ : Q < s.heap.size) (hQk : (s.objEntry Q).kind.isPlain = true)
+    (hQr : (s.objEntry Q).props.get? (.str "lastRenderedReducer") = some (.data (.obj fB) rw re rc))
+    (hQs : (s.objEntry Q).props.get? (.str "lastRenderedState") = some (.data (.num cur) sw se sc))
+    (hB : fB < s.heap.size) (hBk : (s.objEntry fB).kind = .func dB)
+    (hBcode : dB.code = BSRGen.basicStateReducer_func) (hBcls : dB.isClassCtor = false)
+    (hBmode : dB.thisMode = .strict) (hA : ∀ o, a ≠ .obj o)
+    -- (`objectIs` is the built-in `Object.is`; the new state differs from the current one)
+    (hGO : bG[JSStr.ofString "objectIs"]? = some bdO) (hGOv : bdO.value = some (.obj fO))
+    (hO : fO < s.heap.size) (hOk : (s.objEntry fO).kind = .builtin bdOb)
+    (hOtab : eng.builtins[bdOb.id]? = some objectIs) (hneq : sameValue a (.num cur) = false)
+    -- (`enqueueConcurrentHookUpdate` and what it reads: `ReactEnqueueHook.call_spec`'s premises)
+    (hGH : bG[JSStr.ofString "enqueueConcurrentHookUpdate"]? = some bdH) (hGHv : bdH.value = some (.obj fH))
+    (hH : fH < s.heap.size) (hHk : (s.objEntry fH).kind = .func dH)
+    (hHcode : dH.code = ECHUGen.enqueueConcurrentHookUpdate_func) (hHcls : dH.isClassCtor = false)
+    (hHmode : dH.thisMode = .strict) (hHenv : dH.env = d.env)
+    (hGEU : bG[JSStr.ofString "enqueueUpdate$1"]? = some bdEU) (hGEUv : bdEU.value = some (.obj fEU))
+    (hGGR : bG[JSStr.ofString "getRootForUpdatedFiber"]? = some bdGR) (hGGRv : bdGR.value = some (.obj fGR))
+    (hEU : fEU < s.heap.size) (hEUk : (s.objEntry fEU).kind = .func dEU)
+    (hEUcode : dEU.code = EUGen.fn0_func) (hEUcls : dEU.isClassCtor = false) (hEUmode : dEU.thisMode = .strict)
+    (hEUenv : dEU.env = d.env)
+    (hGA : bG[JSStr.ofString "concurrentQueues"]? = some bdA) (hGAv : bdA.value = some (.obj A))
+    (hGQI : bG[JSStr.ofString "concurrentQueuesIndex"]? = some bdI)
+    (hGQIv : bdI.value = some (.num (F64.fin false 0 (-1074)))) (hGQIm : bdI.mutable = true)
+    (hGL : bG[JSStr.ofString "concurrentlyUpdatedLanes"]? = some bdL) (hGLv : bdL.value = some (.num c))
+    (hGLm : bdL.mutable = true)
+    (hA' : A < s.heap.size) (hAk : (s.objEntry A).kind = .array)
+    (hA0 : (s.objEntry A).props.get? (.str "0") = some (.data v0 true e0 c0))
+    (hA1 : (s.objEntry A).props.get? (.str "1") = some (.data v1 true e1 c1))
+    (hA2 : (s.objEntry A).props.get? (.str "2") = some (.data v2 true e2 c2))
+    (hA3 : (s.objEntry A).props.get? (.str "3") = some (.data v3 true e3 c3))
+    (hAL : (s.objEntry A).props.get? (.str "length") = some (.data (.num L) lw le lc))
+    (hL4 : 4 ≤ (Conv.toNat? L).getD 0) (hFA : F ≠ A) (hXA : Alt ≠ A) (hXF : Alt ≠ F)
+    (hGRo : fGR < s.heap.size) (hGRk : (s.objEntry fGR).kind = .func dGR)
+    (hGRcode : dGR.code = GRFGen.getRootForUpdatedFiber_func) (hGRcls : dGR.isClassCtor = false)
+    (hGRmode : dGR.thisMode = .strict) (hGRenv : dGR.env = d.env) (hGRA : fGR ≠ A) (hGRF : fGR ≠ F)
+    (hGRX : fGR ≠ Alt)
+    (hGN : bG[JSStr.ofString "nestedUpdateCount"]? = some bdN)
+    (hGNv : bdN.value = some (.num (F64.fin false 0 (-1074))))
+    (hFr : (s.objEntry F).props.get? (.str "return") = some (.data (.obj R) ow oe oc))
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRA : R ≠ A) (hRF : R ≠ F) (hRX : R ≠ Alt)
+    (hRr : (s.objEntry R).props.get? (.str "return") = some (.data .null rw' re' rc'))
+    (hRt : (s.objEntry R).props.get? (.str "tag") = some (.data (.num (F64.fin false 6755399441055744 (-51))) tw te tc))
+    (hRs : (s.objEntry R).props.get? (.str "stateNode") = some (.data (.obj Root) nw ne nc))
+    -- (`scheduleUpdateOnFiber` and `entangleTransitionUpdate`: hypotheses, from any state framed from the start;
+    -- the first leaves this function's record and the module's `entangleTransitionUpdate` alone)
+    (hGS : bG[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdS) (hGSv : bdS.value = some (.obj fS))
+    (hGT : bG[JSStr.ofString "entangleTransitionUpdate"]? = some bdT) (hGTv : bdT.value = some (.obj fT))
+    (hSo : fS < s.heap.size) (hSk : (s.objEntry fS).kind = .func dS) (hTo : fT < s.heap.size)
+    (hTk : (s.objEntry fT).kind = .func dT)
+    (hSA : fS ≠ A) (hSF : fS ≠ F) (hSX : fS ≠ Alt) (hTA : fT ≠ A) (hTF : fT ≠ F) (hTX : fT ≠ Alt)
+    (hSpec : ∀ w h1, Frame ⟨[(d.env, "concurrentQueuesIndex"), (d.env, "concurrentlyUpdatedLanes")],
+        [(A, .str "0"), (A, .str "1"), (A, .str "2"), (A, .str "3"), (F, .str "lanes"), (Alt, .str "lanes")], false⟩ s w →
+      s.fuel ≤ w.fuel + 60 →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fS) .undefined #[.obj Root, .obj F, .num p]) w fun _ w' h' =>
+        Frame fpS w w' ∧ w.fuel ≤ w'.fuel + 30 ∧ P w' h')
+    (hSfpE : fpS.binds.all (fun q => q.1 != s.envs.size) = true)
+    (hSfpG : (d.env, JSStr.ofString "entangleTransitionUpdate") ∉ fpS.binds)
+    (hSfpT : fpS.props.all (fun q => q.1 != fT) = true)
+    (hTspec : ∀ w h1, P w h1 → 10 ≤ w.fuel →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fT) .undefined #[.obj Root, .obj Q, .num p]) w fun _ w' h' =>
+        Rs (w'.restore s) h') :
+    WP eng answer (n + 3) h (callImpl eng (.obj fo) t #[.obj F, .obj Q, a, .num p]) s fun v w h' =>
+      v = .bool true ∧ Rs w h' := by
+  apply wp_callGen DSSIGen.dispatchSetStateInternal_eq (by decide) hlt hk (by omega) hcls hmode
+    (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
+  have hpn : d.code.info.fdi.paramNames = #[JSStr.ofString "fiber", JSStr.ofString "queue",
+      JSStr.ofString "action", JSStr.ofString "lane"] := by rw [hcode]; rfl
+  have hv : d.code.info.fdi.varNames = #[JSStr.ofString "update", JSStr.ofString "alternate",
+      JSStr.ofString "currentState", JSStr.ofString "eagerState"] := by rw [hcode]; rfl
+  have hl : FDI.lexDecls d = #[] := by simp [FDI.lexDecls, hcode, DSSIGen.dispatchSetStateInternal_func, Func.info]
+  have ha : d.code.isAsync = false := by rw [hcode]; rfl
+  have hne : s.envs.size ≠ d.env := Nat.ne_of_gt hG
+  have hG1 : d.env < s.envs.size + 1 := Nat.lt_succ_of_lt hG
+  clear hcode
+  replace hSpec := Hold.mk hSpec
+  replace hTspec := Hold.mk hTspec
+  simp only [DSSIGen.dispatchSetStateInternal]
+  have hIs : s.heap.size ≠ fI := Nat.ne_of_gt hI
+  have hFs : s.heap.size ≠ F := Nat.ne_of_gt hF
+  have hI1 : fI < s.heap.size + 1 := Nat.lt_succ_of_lt hI
+  have hF1 : F < s.heap.size + 1 := Nat.lt_succ_of_lt hF
+  have hXs : s.heap.size ≠ Alt := Nat.ne_of_gt hX
+  have hX1 : Alt < s.heap.size + 1 := Nat.lt_succ_of_lt hX
+  have hQs' : s.heap.size ≠ Q := Nat.ne_of_gt hQ
+  have hQ1 : Q < s.heap.size + 1 := Nat.lt_succ_of_lt hQ
+  have hBs : s.heap.size ≠ fB := Nat.ne_of_gt hB
+  have hB1 : fB < s.heap.size + 1 := Nat.lt_succ_of_lt hB
+  have hOs : s.heap.size ≠ fO := Nat.ne_of_gt hO
+  have hO1 : fO < s.heap.size + 1 := Nat.lt_succ_of_lt hO
+  have hfHs : s.heap.size ≠ fH := Nat.ne_of_gt (by assumption)
+  have hfHs' := Ne.symm hfHs
+  have hfH1 : fH < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfEUs : s.heap.size ≠ fEU := Nat.ne_of_gt (by assumption)
+  have hfEUs' := Ne.symm hfEUs
+  have hfEU1 : fEU < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfGRs : s.heap.size ≠ fGR := Nat.ne_of_gt (by assumption)
+  have hfGRs' := Ne.symm hfGRs
+  have hfGR1 : fGR < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hAs : s.heap.size ≠ A := Nat.ne_of_gt (by assumption)
+  have hAs' := Ne.symm hAs
+  have hA1 : A < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hRs : s.heap.size ≠ R := Nat.ne_of_gt (by assumption)
+  have hRs' := Ne.symm hRs
+  have hR1 : R < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfSs : s.heap.size ≠ fS := Nat.ne_of_gt (by assumption)
+  have hfSs' := Ne.symm hfSs
+  have hfS1 : fS < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfTs : s.heap.size ≠ fT := Nat.ne_of_gt (by assumption)
+  have hfTs' := Ne.symm hfTs
+  have hfT1 : fT < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hne' := Ne.symm hne
+  have hIs' := Ne.symm hIs
+  have hFs'' := Ne.symm hFs
+  have hXs' := Ne.symm hXs
+  have hQs'' := Ne.symm hQs'
+  have hBs' := Ne.symm hBs
+  have hOs' := Ne.symm hOs
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGI, hGIv, hI, hIk, hIs, Ne.symm hIs, hF, hFs, Ne.symm hFs,
+    FDI.fdiCtx, Sem.inner]
+  -- (`isRenderPhaseUpdate(fiber)`: false outside rendering)
+  refine ⟨by js_norm [CallableC, hI, hI1, hIk, hIs, Ne.symm hIs], ?_⟩
+  refine wp_mono (ReactIRPUAuto.call_spec (alt := .obj Alt) (cur := .null) (bG := bG) (oG := oG) (bdG := bdC)
+    (wa := aw) (ea := ae) (ca := ac) ?_ ?_ ?_ hIcode hIcls hImode ?_ ?_ hGC hGCv
+    ?_ ?_ ?_) ?_
+  all_goals first
+    | (js_norm [*, hIenv, hG, hG1, hne, Ne.symm hne, hGe, hI, hIk, hIs, Ne.symm hIs, hF, hFk, hFa, hFs, Ne.symm hFs, hI1, hF1]; done)
+    | js_side
+    | skip
+  intro b w2 h2 ⟨hb, hFr2, hfu2⟩
+  subst hb
+  simp only [js_simp] at hfu2
+  have hE2 : s.envs.size < w2.envs.size := envs_frame hFr2 (by simp)
+  have hG2 : d.env < w2.envs.size := envs_frame hFr2 (by simp; omega)
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hI, hIk, hIs, Ne.symm hIs, hF, hFs, Ne.symm hFs, hI1, hF1,
+    envEntry_frame0 hFr2, objEntry_frame0 hFr2, envs_frame hFr2, heap_frame hFr2, hFl, hX, hXk, hXl, hXs, Ne.symm hXs,
+    hX1, hQ, hQk, hQr, hQs, hQs', Ne.symm hQs', hQ1, hB, hBk, hBs, Ne.symm hBs, hB1, hFk, hFa, FDI.fdiCtx, Sem.inner]
+  have hU2 : s.heap.size < w2.heap.size := heap_frame hFr2 (by simp)
+  have hU2e := objEntry_frame0 hFr2 (o := s.heap.size) (by simp [js_simp])
+  have hE2e := envEntry_frame0 hFr2 (e := s.envs.size) (by simp [js_simp])
+  have hG2e := envEntry_frame0 hFr2 (e := d.env) (by simp [js_simp]; omega)
+  have hF2e := objEntry_frame0 hFr2 (o := F) (by simpa using hF1)
+  have hF2h : F < w2.heap.size := heap_frame hFr2 (by simpa using hF1)
+  have hAlt2e := objEntry_frame0 hFr2 (o := Alt) (by simpa using hX1)
+  have hAlt2h : Alt < w2.heap.size := heap_frame hFr2 (by simpa using hX1)
+  have hQ2e := objEntry_frame0 hFr2 (o := Q) (by simpa using hQ1)
+  have hQ2h : Q < w2.heap.size := heap_frame hFr2 (by simpa using hQ1)
+  have hfB2e := objEntry_frame0 hFr2 (o := fB) (by simpa using hB1)
+  have hfB2h : fB < w2.heap.size := heap_frame hFr2 (by simpa using hB1)
+  have hfO2e := objEntry_frame0 hFr2 (o := fO) (by simpa using hO1)
+  have hfO2h : fO < w2.heap.size := heap_frame hFr2 (by simpa using hO1)
+  have hfI2e := objEntry_frame0 hFr2 (o := fI) (by simpa using hI1)
+  have hfI2h : fI < w2.heap.size := heap_frame hFr2 (by simpa using hI1)
+  have hfH2e := objEntry_frame0 hFr2 (o := fH) (by simpa using hfH1)
+  have hfH2h : fH < w2.heap.size := heap_frame hFr2 (by simpa using hfH1)
+  have hfEU2e := objEntry_frame0 hFr2 (o := fEU) (by simpa using hfEU1)
+  have hfEU2h : fEU < w2.heap.size := heap_frame hFr2 (by simpa using hfEU1)
+  have hfGR2e := objEntry_frame0 hFr2 (o := fGR) (by simpa using hfGR1)
+  have hfGR2h : fGR < w2.heap.size := heap_frame hFr2 (by simpa using hfGR1)
+  have hA2e := objEntry_frame0 hFr2 (o := A) (by simpa using hA1)
+  have hA2h : A < w2.heap.size := heap_frame hFr2 (by simpa using hA1)
+  have hR2e := objEntry_frame0 hFr2 (o := R) (by simpa using hR1)
+  have hR2h : R < w2.heap.size := heap_frame hFr2 (by simpa using hR1)
+  have hfS2e := objEntry_frame0 hFr2 (o := fS) (by simpa using hfS1)
+  have hfS2h : fS < w2.heap.size := heap_frame hFr2 (by simpa using hfS1)
+  have hfT2e := objEntry_frame0 hFr2 (o := fT) (by simpa using hfT1)
+  have hfT2h : fT < w2.heap.size := heap_frame hFr2 (by simpa using hfT1)
+  js [*, hz, FDI.fdiCtx, Sem.inner]
+  -- (`enqueueConcurrentHookUpdate(fiber, queue, update, lane)`: its theorem)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono (ReactEnqueueHook.call_spec (d := dH) (fEU := fEU) (fGR := fGR) (dEU := dEU) (dGR := dGR) (A := A) (R := R)
+    (Root := Root) (L := L) (c := c) (fl := fl) (al := al) (Alt := Alt)
+    (bG := bG) (oG := oG) (bdA := bdA) (bdI := bdI) (bdL := bdL)
+    (bdN := bdN) (bdEU := bdEU) (bdGR := bdGR) (sw := ow) (se := oe) (sc := oc) (rw := rw') (re := re') (rc := rc')
+    (tw := tw) (te := te) (tc := tc) (nw := nw) (ne := ne) (nc := nc) (aw := aw) (ae := ae) (ac := ac)
+    (fe := fe) (fc := fc) (xe := xe) (xc := xc) (lw := lw) (le := le) (lc := lc) (v0 := v0) (v1 := v1) (v2 := v2)
+    (v3 := v3) (e0 := e0) (e1 := e1) (e2 := e2) (e3 := e3) (c0 := c0) (c1 := c1) (c2 := c2) (c3 := c3)
+    ?_ ?_ ?_ hHcode hHcls hHmode ?_ ?_ hGEU hGEUv hGGR hGGRv ?_ ?_ hEUcode hEUcls hEUmode (hEUenv.trans hHenv.symm) hGA hGAv hGQI hGQIv hGQIm hGL hGLv hGLm ?_ ?_ ?_ ?_ ?_ ?_ ?_ hL4 ?_ ?_ hFA ?_ ?_ ?_ ?_ hXA hXF ?_ ?_ ?_ hGRcode hGRcls hGRmode (hGRenv.trans hHenv.symm) hGRA hGRF hGRX hGN hGNv ?_ ?_ ?_ hRA hRF hRX ?_ ?_ ?_) ?post
+  all_goals first
+    | (js_norm [*]; done)
+    | js_side
+    | skip
+  case post =>
+  intro b w5 h5 ⟨hb, hFrH, hlanes5, hfu5⟩
+  subst hb
+  rw [hHenv] at hFrH
+  -- (what `enqueueConcurrentHookUpdate` left: this function's record exactly; the module's lookups outside its
+  -- footprint; the callees' function objects)
+  have hE5 : s.envs.size < w5.envs.size := envs_frame hFrH (by simpa using hE2)
+  have hE5e := envEntry_frame hFrH (e := s.envs.size) (by simpa using hE2) (by simp [hne'])
+  obtain ⟨bW, hW, hWx⟩ := declLike_frame hFrH (e := d.env) (bs := bG) (o := oG) (by simpa using hG2) (by js_norm [*])
+  have hG5 : d.env < w5.envs.size := envs_frame hFrH (by simpa using hG2)
+  have hWS : bW[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdS := by rw [hWx _ (by simp)]; exact hGS
+  have hWT : bW[JSStr.ofString "entangleTransitionUpdate"]? = some bdT := by rw [hWx _ (by simp)]; exact hGT
+  have hfS5e := objEntry_frame hFrH (o := fS) (by simpa using hfS2h) (by simp [hSA, hSF, hSX, Ne.symm hSA, Ne.symm hSF, Ne.symm hSX])
+  have hfS5h : fS < w5.heap.size := heap_frame hFrH (by simpa using hfS2h)
+  have hfT5e := objEntry_frame hFrH (o := fT) (by simpa using hfT2h) (by simp [hTA, hTF, hTX, Ne.symm hTA, Ne.symm hTF, Ne.symm hTX])
+  have hfT5h : fT < w5.heap.size := heap_frame hFrH (by simpa using hfT2h)
+  try simp only [js_simp] at hfu5
+  js [*, FDI.fdiCtx, Sem.inner]
+  -- (`scheduleUpdateOnFiber(root, fiber, lane)`: the hypothesis, from the state framed from the start)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((Hold.get hSpec) _ h5 ?fr ?fu) ?post2
+  case fr =>
+    frame_go' [*, hne, hne', hHenv]
+  case fu => js_side
+  case post2 =>
+  intro b w7 h7 ⟨hFrS, hfuS, hP⟩
+  -- (after `scheduleUpdateOnFiber`: this function's record, the module's `entangleTransitionUpdate`, its object)
+  have hE7e := envEntry_frame hFrS (e := s.envs.size) (by simpa using hE5) hSfpE
+  have hE7 : s.envs.size < w7.envs.size := envs_frame hFrS (by simpa using hE5)
+  obtain ⟨bW7, hW7, hW7x⟩ := declLike_frame hFrS (e := d.env) (bs := bW) (o := oG) (by simpa using hG5)
+    (by js_norm [*])
+  have hG7 : d.env < w7.envs.size := envs_frame hFrS (by simpa using hG5)
+  have hW7T : bW7[JSStr.ofString "entangleTransitionUpdate"]? = some bdT := by rw [hW7x _ hSfpG]; exact hWT
+  have hfT7e := objEntry_frame hFrS (o := fT) (by simpa using hfT5h) hSfpT
+  have hfT7h : fT < w7.heap.size := heap_frame hFrS (by simpa using hfT5h)
+  try simp only [js_simp] at hfuS
+  js [*, FDI.fdiCtx, Sem.inner]
+  -- (`entangleTransitionUpdate(root, queue, lane)`: the hypothesis)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((Hold.get hTspec) _ h7 hP ?fu2) ?post3
+  case fu2 => js_side
+  case post3 =>
+  intro b w8 h8 hRs
+  js [*, FDI.fdiCtx, Sem.inner]
+  all_goals first | rfl | decide
+
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 10000 in
+/-- **`dispatchSetStateInternal` when the alternate fiber still has a lane** (after an even number of clicks): as
+`call_spec_staleF`. -/
+theorem call_spec_staleA {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId} {F Q : ObjId} {p : F64} {a : Value}
+    {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool}
+    {fe fc xe xc rw re rc sw se sc : Bool} {al : F64} {fB : ObjId} {dB : FuncData} {cur : F64}
+    {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData}
+    {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdI bdL bdN bdEU bdGR bdS bdT : Binding}
+    {A R Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value}
+    {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {fpS : Footprint} {dS dT : FuncData} {P : State → σ → Prop} {Rs : State → σ → Prop}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 200 ≤ s.fuel)
+    (hcode : d.code = DSSIGen.dispatchSetStateInternal_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGI : bG[JSStr.ofString "isRenderPhaseUpdate"]? = some bdRP) (hGIv : bdRP.value = some (.obj fI))
+    (hI : fI < s.heap.size) (hIk : (s.objEntry fI).kind = .func dI)
+    (hIcode : dI.code = IRPUGen.isRenderPhaseUpdate_func) (hIcls : dI.isClassCtor = false)
+    (hImode : dI.thisMode = .strict) (hIenv : dI.env = d.env)
+    (hGC : bG[JSStr.ofString "currentlyRenderingFiber"]? = some bdC) (hGCv : bdC.value = some .null)
+    (hF : F < s.heap.size) (hFk : (s.objEntry F).kind.isPlain = true)
+    (hFa : (s.objEntry F).props.get? (.str "alternate") = some (.data (.obj Alt) aw ae ac))
+    -- (a fiber of the pair still has a lane: the eager state is not computed)
+    (hFl : (s.objEntry F).props.get? (.str "lanes") = some (.data (.num (F64.fin false 0 (-1074))) true fe fc))
+    (hX : Alt < s.heap.size) (hXk : (s.objEntry Alt).kind.isPlain = true)
+    (hXl : (s.objEntry Alt).props.get? (.str "lanes") = some (.data (.num al) true xe xc))
+    (hz : isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num al) = false)
+    (hQ : Q < s.heap.size) (hQk : (s.objEntry Q).kind.isPlain = true)
+    (hQr : (s.objEntry Q).props.get? (.str "lastRenderedReducer") = some (.data (.obj fB) rw re rc))
+    (hQs : (s.objEntry Q).props.get? (.str "lastRenderedState") = some (.data (.num cur) sw se sc))
+    (hB : fB < s.heap.size) (hBk : (s.objEntry fB).kind = .func dB)
+    (hBcode : dB.code = BSRGen.basicStateReducer_func) (hBcls : dB.isClassCtor = false)
+    (hBmode : dB.thisMode = .strict) (hA : ∀ o, a ≠ .obj o)
+    -- (`objectIs` is the built-in `Object.is`; the new state differs from the current one)
+    (hGO : bG[JSStr.ofString "objectIs"]? = some bdO) (hGOv : bdO.value = some (.obj fO))
+    (hO : fO < s.heap.size) (hOk : (s.objEntry fO).kind = .builtin bdOb)
+    (hOtab : eng.builtins[bdOb.id]? = some objectIs) (hneq : sameValue a (.num cur) = false)
+    -- (`enqueueConcurrentHookUpdate` and what it reads: `ReactEnqueueHook.call_spec`'s premises)
+    (hGH : bG[JSStr.ofString "enqueueConcurrentHookUpdate"]? = some bdH) (hGHv : bdH.value = some (.obj fH))
+    (hH : fH < s.heap.size) (hHk : (s.objEntry fH).kind = .func dH)
+    (hHcode : dH.code = ECHUGen.enqueueConcurrentHookUpdate_func) (hHcls : dH.isClassCtor = false)
+    (hHmode : dH.thisMode = .strict) (hHenv : dH.env = d.env)
+    (hGEU : bG[JSStr.ofString "enqueueUpdate$1"]? = some bdEU) (hGEUv : bdEU.value = some (.obj fEU))
+    (hGGR : bG[JSStr.ofString "getRootForUpdatedFiber"]? = some bdGR) (hGGRv : bdGR.value = some (.obj fGR))
+    (hEU : fEU < s.heap.size) (hEUk : (s.objEntry fEU).kind = .func dEU)
+    (hEUcode : dEU.code = EUGen.fn0_func) (hEUcls : dEU.isClassCtor = false) (hEUmode : dEU.thisMode = .strict)
+    (hEUenv : dEU.env = d.env)
+    (hGA : bG[JSStr.ofString "concurrentQueues"]? = some bdA) (hGAv : bdA.value = some (.obj A))
+    (hGQI : bG[JSStr.ofString "concurrentQueuesIndex"]? = some bdI)
+    (hGQIv : bdI.value = some (.num (F64.fin false 0 (-1074)))) (hGQIm : bdI.mutable = true)
+    (hGL : bG[JSStr.ofString "concurrentlyUpdatedLanes"]? = some bdL) (hGLv : bdL.value = some (.num c))
+    (hGLm : bdL.mutable = true)
+    (hA' : A < s.heap.size) (hAk : (s.objEntry A).kind = .array)
+    (hA0 : (s.objEntry A).props.get? (.str "0") = some (.data v0 true e0 c0))
+    (hA1 : (s.objEntry A).props.get? (.str "1") = some (.data v1 true e1 c1))
+    (hA2 : (s.objEntry A).props.get? (.str "2") = some (.data v2 true e2 c2))
+    (hA3 : (s.objEntry A).props.get? (.str "3") = some (.data v3 true e3 c3))
+    (hAL : (s.objEntry A).props.get? (.str "length") = some (.data (.num L) lw le lc))
+    (hL4 : 4 ≤ (Conv.toNat? L).getD 0) (hFA : F ≠ A) (hXA : Alt ≠ A) (hXF : Alt ≠ F)
+    (hGRo : fGR < s.heap.size) (hGRk : (s.objEntry fGR).kind = .func dGR)
+    (hGRcode : dGR.code = GRFGen.getRootForUpdatedFiber_func) (hGRcls : dGR.isClassCtor = false)
+    (hGRmode : dGR.thisMode = .strict) (hGRenv : dGR.env = d.env) (hGRA : fGR ≠ A) (hGRF : fGR ≠ F)
+    (hGRX : fGR ≠ Alt)
+    (hGN : bG[JSStr.ofString "nestedUpdateCount"]? = some bdN)
+    (hGNv : bdN.value = some (.num (F64.fin false 0 (-1074))))
+    (hFr : (s.objEntry F).props.get? (.str "return") = some (.data (.obj R) ow oe oc))
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRA : R ≠ A) (hRF : R ≠ F) (hRX : R ≠ Alt)
+    (hRr : (s.objEntry R).props.get? (.str "return") = some (.data .null rw' re' rc'))
+    (hRt : (s.objEntry R).props.get? (.str "tag") = some (.data (.num (F64.fin false 6755399441055744 (-51))) tw te tc))
+    (hRs : (s.objEntry R).props.get? (.str "stateNode") = some (.data (.obj Root) nw ne nc))
+    -- (`scheduleUpdateOnFiber` and `entangleTransitionUpdate`: hypotheses, from any state framed from the start;
+    -- the first leaves this function's record and the module's `entangleTransitionUpdate` alone)
+    (hGS : bG[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdS) (hGSv : bdS.value = some (.obj fS))
+    (hGT : bG[JSStr.ofString "entangleTransitionUpdate"]? = some bdT) (hGTv : bdT.value = some (.obj fT))
+    (hSo : fS < s.heap.size) (hSk : (s.objEntry fS).kind = .func dS) (hTo : fT < s.heap.size)
+    (hTk : (s.objEntry fT).kind = .func dT)
+    (hSA : fS ≠ A) (hSF : fS ≠ F) (hSX : fS ≠ Alt) (hTA : fT ≠ A) (hTF : fT ≠ F) (hTX : fT ≠ Alt)
+    (hSpec : ∀ w h1, Frame ⟨[(d.env, "concurrentQueuesIndex"), (d.env, "concurrentlyUpdatedLanes")],
+        [(A, .str "0"), (A, .str "1"), (A, .str "2"), (A, .str "3"), (F, .str "lanes"), (Alt, .str "lanes")], false⟩ s w →
+      s.fuel ≤ w.fuel + 60 →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fS) .undefined #[.obj Root, .obj F, .num p]) w fun _ w' h' =>
+        Frame fpS w w' ∧ w.fuel ≤ w'.fuel + 30 ∧ P w' h')
+    (hSfpE : fpS.binds.all (fun q => q.1 != s.envs.size) = true)
+    (hSfpG : (d.env, JSStr.ofString "entangleTransitionUpdate") ∉ fpS.binds)
+    (hSfpT : fpS.props.all (fun q => q.1 != fT) = true)
+    (hTspec : ∀ w h1, P w h1 → 10 ≤ w.fuel →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fT) .undefined #[.obj Root, .obj Q, .num p]) w fun _ w' h' =>
+        Rs (w'.restore s) h') :
+    WP eng answer (n + 3) h (callImpl eng (.obj fo) t #[.obj F, .obj Q, a, .num p]) s fun v w h' =>
+      v = .bool true ∧ Rs w h' := by
+  apply wp_callGen DSSIGen.dispatchSetStateInternal_eq (by decide) hlt hk (by omega) hcls hmode
+    (by rw [hcode]; rfl) (by rw [hcode]; rfl) (simple d hcode) (by rw [hcode]; rfl) (by rw [hcode]; rfl)
+  have hpn : d.code.info.fdi.paramNames = #[JSStr.ofString "fiber", JSStr.ofString "queue",
+      JSStr.ofString "action", JSStr.ofString "lane"] := by rw [hcode]; rfl
+  have hv : d.code.info.fdi.varNames = #[JSStr.ofString "update", JSStr.ofString "alternate",
+      JSStr.ofString "currentState", JSStr.ofString "eagerState"] := by rw [hcode]; rfl
+  have hl : FDI.lexDecls d = #[] := by simp [FDI.lexDecls, hcode, DSSIGen.dispatchSetStateInternal_func, Func.info]
+  have ha : d.code.isAsync = false := by rw [hcode]; rfl
+  have hne : s.envs.size ≠ d.env := Nat.ne_of_gt hG
+  have hG1 : d.env < s.envs.size + 1 := Nat.lt_succ_of_lt hG
+  clear hcode
+  replace hSpec := Hold.mk hSpec
+  replace hTspec := Hold.mk hTspec
+  simp only [DSSIGen.dispatchSetStateInternal]
+  have hIs : s.heap.size ≠ fI := Nat.ne_of_gt hI
+  have hFs : s.heap.size ≠ F := Nat.ne_of_gt hF
+  have hI1 : fI < s.heap.size + 1 := Nat.lt_succ_of_lt hI
+  have hF1 : F < s.heap.size + 1 := Nat.lt_succ_of_lt hF
+  have hXs : s.heap.size ≠ Alt := Nat.ne_of_gt hX
+  have hX1 : Alt < s.heap.size + 1 := Nat.lt_succ_of_lt hX
+  have hQs' : s.heap.size ≠ Q := Nat.ne_of_gt hQ
+  have hQ1 : Q < s.heap.size + 1 := Nat.lt_succ_of_lt hQ
+  have hBs : s.heap.size ≠ fB := Nat.ne_of_gt hB
+  have hB1 : fB < s.heap.size + 1 := Nat.lt_succ_of_lt hB
+  have hOs : s.heap.size ≠ fO := Nat.ne_of_gt hO
+  have hO1 : fO < s.heap.size + 1 := Nat.lt_succ_of_lt hO
+  have hfHs : s.heap.size ≠ fH := Nat.ne_of_gt (by assumption)
+  have hfHs' := Ne.symm hfHs
+  have hfH1 : fH < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfEUs : s.heap.size ≠ fEU := Nat.ne_of_gt (by assumption)
+  have hfEUs' := Ne.symm hfEUs
+  have hfEU1 : fEU < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfGRs : s.heap.size ≠ fGR := Nat.ne_of_gt (by assumption)
+  have hfGRs' := Ne.symm hfGRs
+  have hfGR1 : fGR < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hAs : s.heap.size ≠ A := Nat.ne_of_gt (by assumption)
+  have hAs' := Ne.symm hAs
+  have hA1 : A < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hRs : s.heap.size ≠ R := Nat.ne_of_gt (by assumption)
+  have hRs' := Ne.symm hRs
+  have hR1 : R < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfSs : s.heap.size ≠ fS := Nat.ne_of_gt (by assumption)
+  have hfSs' := Ne.symm hfSs
+  have hfS1 : fS < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hfTs : s.heap.size ≠ fT := Nat.ne_of_gt (by assumption)
+  have hfTs' := Ne.symm hfTs
+  have hfT1 : fT < s.heap.size + 1 := Nat.lt_succ_of_lt (by assumption)
+  have hne' := Ne.symm hne
+  have hIs' := Ne.symm hIs
+  have hFs'' := Ne.symm hFs
+  have hXs' := Ne.symm hXs
+  have hQs'' := Ne.symm hQs'
+  have hBs' := Ne.symm hBs
+  have hOs' := Ne.symm hOs
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hGI, hGIv, hI, hIk, hIs, Ne.symm hIs, hF, hFs, Ne.symm hFs,
+    FDI.fdiCtx, Sem.inner]
+  -- (`isRenderPhaseUpdate(fiber)`: false outside rendering)
+  refine ⟨by js_norm [CallableC, hI, hI1, hIk, hIs, Ne.symm hIs], ?_⟩
+  refine wp_mono (ReactIRPUAuto.call_spec (alt := .obj Alt) (cur := .null) (bG := bG) (oG := oG) (bdG := bdC)
+    (wa := aw) (ea := ae) (ca := ac) ?_ ?_ ?_ hIcode hIcls hImode ?_ ?_ hGC hGCv
+    ?_ ?_ ?_) ?_
+  all_goals first
+    | (js_norm [*, hIenv, hG, hG1, hne, Ne.symm hne, hGe, hI, hIk, hIs, Ne.symm hIs, hF, hFk, hFa, hFs, Ne.symm hFs, hI1, hF1]; done)
+    | js_side
+    | skip
+  intro b w2 h2 ⟨hb, hFr2, hfu2⟩
+  subst hb
+  simp only [js_simp] at hfu2
+  have hE2 : s.envs.size < w2.envs.size := envs_frame hFr2 (by simp)
+  have hG2 : d.env < w2.envs.size := envs_frame hFr2 (by simp; omega)
+  js [hpn, hv, hl, ha, hG, hG1, hne, Ne.symm hne, hGe, hI, hIk, hIs, Ne.symm hIs, hF, hFs, Ne.symm hFs, hI1, hF1,
+    envEntry_frame0 hFr2, objEntry_frame0 hFr2, envs_frame hFr2, heap_frame hFr2, hFl, hX, hXk, hXl, hXs, Ne.symm hXs,
+    hX1, hQ, hQk, hQr, hQs, hQs', Ne.symm hQs', hQ1, hB, hBk, hBs, Ne.symm hBs, hB1, hFk, hFa, FDI.fdiCtx, Sem.inner]
+  have hU2 : s.heap.size < w2.heap.size := heap_frame hFr2 (by simp)
+  have hU2e := objEntry_frame0 hFr2 (o := s.heap.size) (by simp [js_simp])
+  have hE2e := envEntry_frame0 hFr2 (e := s.envs.size) (by simp [js_simp])
+  have hG2e := envEntry_frame0 hFr2 (e := d.env) (by simp [js_simp]; omega)
+  have hF2e := objEntry_frame0 hFr2 (o := F) (by simpa using hF1)
+  have hF2h : F < w2.heap.size := heap_frame hFr2 (by simpa using hF1)
+  have hAlt2e := objEntry_frame0 hFr2 (o := Alt) (by simpa using hX1)
+  have hAlt2h : Alt < w2.heap.size := heap_frame hFr2 (by simpa using hX1)
+  have hQ2e := objEntry_frame0 hFr2 (o := Q) (by simpa using hQ1)
+  have hQ2h : Q < w2.heap.size := heap_frame hFr2 (by simpa using hQ1)
+  have hfB2e := objEntry_frame0 hFr2 (o := fB) (by simpa using hB1)
+  have hfB2h : fB < w2.heap.size := heap_frame hFr2 (by simpa using hB1)
+  have hfO2e := objEntry_frame0 hFr2 (o := fO) (by simpa using hO1)
+  have hfO2h : fO < w2.heap.size := heap_frame hFr2 (by simpa using hO1)
+  have hfI2e := objEntry_frame0 hFr2 (o := fI) (by simpa using hI1)
+  have hfI2h : fI < w2.heap.size := heap_frame hFr2 (by simpa using hI1)
+  have hfH2e := objEntry_frame0 hFr2 (o := fH) (by simpa using hfH1)
+  have hfH2h : fH < w2.heap.size := heap_frame hFr2 (by simpa using hfH1)
+  have hfEU2e := objEntry_frame0 hFr2 (o := fEU) (by simpa using hfEU1)
+  have hfEU2h : fEU < w2.heap.size := heap_frame hFr2 (by simpa using hfEU1)
+  have hfGR2e := objEntry_frame0 hFr2 (o := fGR) (by simpa using hfGR1)
+  have hfGR2h : fGR < w2.heap.size := heap_frame hFr2 (by simpa using hfGR1)
+  have hA2e := objEntry_frame0 hFr2 (o := A) (by simpa using hA1)
+  have hA2h : A < w2.heap.size := heap_frame hFr2 (by simpa using hA1)
+  have hR2e := objEntry_frame0 hFr2 (o := R) (by simpa using hR1)
+  have hR2h : R < w2.heap.size := heap_frame hFr2 (by simpa using hR1)
+  have hfS2e := objEntry_frame0 hFr2 (o := fS) (by simpa using hfS1)
+  have hfS2h : fS < w2.heap.size := heap_frame hFr2 (by simpa using hfS1)
+  have hfT2e := objEntry_frame0 hFr2 (o := fT) (by simpa using hfT1)
+  have hfT2h : fT < w2.heap.size := heap_frame hFr2 (by simpa using hfT1)
+  js [*, hz, FDI.fdiCtx, Sem.inner]
+  -- (`enqueueConcurrentHookUpdate(fiber, queue, update, lane)`: its theorem)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono (ReactEnqueueHook.call_spec (d := dH) (fEU := fEU) (fGR := fGR) (dEU := dEU) (dGR := dGR) (A := A) (R := R)
+    (Root := Root) (L := L) (c := c) (fl := (F64.fin false 0 (-1074))) (al := al) (Alt := Alt)
+    (bG := bG) (oG := oG) (bdA := bdA) (bdI := bdI) (bdL := bdL)
+    (bdN := bdN) (bdEU := bdEU) (bdGR := bdGR) (sw := ow) (se := oe) (sc := oc) (rw := rw') (re := re') (rc := rc')
+    (tw := tw) (te := te) (tc := tc) (nw := nw) (ne := ne) (nc := nc) (aw := aw) (ae := ae) (ac := ac)
+    (fe := fe) (fc := fc) (xe := xe) (xc := xc) (lw := lw) (le := le) (lc := lc) (v0 := v0) (v1 := v1) (v2 := v2)
+    (v3 := v3) (e0 := e0) (e1 := e1) (e2 := e2) (e3 := e3) (c0 := c0) (c1 := c1) (c2 := c2) (c3 := c3)
+    ?_ ?_ ?_ hHcode hHcls hHmode ?_ ?_ hGEU hGEUv hGGR hGGRv ?_ ?_ hEUcode hEUcls hEUmode (hEUenv.trans hHenv.symm) hGA hGAv hGQI hGQIv hGQIm hGL hGLv hGLm ?_ ?_ ?_ ?_ ?_ ?_ ?_ hL4 ?_ ?_ hFA ?_ ?_ ?_ ?_ hXA hXF ?_ ?_ ?_ hGRcode hGRcls hGRmode (hGRenv.trans hHenv.symm) hGRA hGRF hGRX hGN hGNv ?_ ?_ ?_ hRA hRF hRX ?_ ?_ ?_) ?post
+  all_goals first
+    | (js_norm [*]; done)
+    | js_side
+    | skip
+  case post =>
+  intro b w5 h5 ⟨hb, hFrH, hlanes5, hfu5⟩
+  subst hb
+  rw [hHenv] at hFrH
+  -- (what `enqueueConcurrentHookUpdate` left: this function's record exactly; the module's lookups outside its
+  -- footprint; the callees' function objects)
+  have hE5 : s.envs.size < w5.envs.size := envs_frame hFrH (by simpa using hE2)
+  have hE5e := envEntry_frame hFrH (e := s.envs.size) (by simpa using hE2) (by simp [hne'])
+  obtain ⟨bW, hW, hWx⟩ := declLike_frame hFrH (e := d.env) (bs := bG) (o := oG) (by simpa using hG2) (by js_norm [*])
+  have hG5 : d.env < w5.envs.size := envs_frame hFrH (by simpa using hG2)
+  have hWS : bW[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdS := by rw [hWx _ (by simp)]; exact hGS
+  have hWT : bW[JSStr.ofString "entangleTransitionUpdate"]? = some bdT := by rw [hWx _ (by simp)]; exact hGT
+  have hfS5e := objEntry_frame hFrH (o := fS) (by simpa using hfS2h) (by simp [hSA, hSF, hSX, Ne.symm hSA, Ne.symm hSF, Ne.symm hSX])
+  have hfS5h : fS < w5.heap.size := heap_frame hFrH (by simpa using hfS2h)
+  have hfT5e := objEntry_frame hFrH (o := fT) (by simpa using hfT2h) (by simp [hTA, hTF, hTX, Ne.symm hTA, Ne.symm hTF, Ne.symm hTX])
+  have hfT5h : fT < w5.heap.size := heap_frame hFrH (by simpa using hfT2h)
+  try simp only [js_simp] at hfu5
+  js [*, FDI.fdiCtx, Sem.inner]
+  -- (`scheduleUpdateOnFiber(root, fiber, lane)`: the hypothesis, from the state framed from the start)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((Hold.get hSpec) _ h5 ?fr ?fu) ?post2
+  case fr =>
+    frame_go' [*, hne, hne', hHenv]
+  case fu => js_side
+  case post2 =>
+  intro b w7 h7 ⟨hFrS, hfuS, hP⟩
+  -- (after `scheduleUpdateOnFiber`: this function's record, the module's `entangleTransitionUpdate`, its object)
+  have hE7e := envEntry_frame hFrS (e := s.envs.size) (by simpa using hE5) hSfpE
+  have hE7 : s.envs.size < w7.envs.size := envs_frame hFrS (by simpa using hE5)
+  obtain ⟨bW7, hW7, hW7x⟩ := declLike_frame hFrS (e := d.env) (bs := bW) (o := oG) (by simpa using hG5)
+    (by js_norm [*])
+  have hG7 : d.env < w7.envs.size := envs_frame hFrS (by simpa using hG5)
+  have hW7T : bW7[JSStr.ofString "entangleTransitionUpdate"]? = some bdT := by rw [hW7x _ hSfpG]; exact hWT
+  have hfT7e := objEntry_frame hFrS (o := fT) (by simpa using hfT5h) hSfpT
+  have hfT7h : fT < w7.heap.size := heap_frame hFrS (by simpa using hfT5h)
+  try simp only [js_simp] at hfuS
+  js [*, FDI.fdiCtx, Sem.inner]
+  -- (`entangleTransitionUpdate(root, queue, lane)`: the hypothesis)
+  refine ⟨by js_norm [CallableC, *], ?_⟩
+  refine wp_mono ((Hold.get hTspec) _ h7 hP ?fu2) ?post3
+  case fu2 => js_side
+  case post3 =>
+  intro b w8 h8 hRs
+  js [*, FDI.fdiCtx, Sem.inner]
+  all_goals first | rfl | decide
+
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 10000 in
+/-- **`dispatchSetStateInternal` for a click, whatever the hook fiber pair's lanes**: both 0 (the eager state is
+computed, `call_spec`), or one of them not (`call_spec_staleF`/`call_spec_staleA`). -/
+theorem call_spec_any {n : Nat} {h : σ} {fo : ObjId} {d : FuncData} {t : Value} {s : State}
+    {bG : HashMap JSStr Binding} {oG : Option EnvId} {F Q : ObjId} {p : F64} {a : Value}
+    {bdRP bdC : Binding} {fI : ObjId} {dI : FuncData} {Alt : ObjId} {aw ae ac : Bool}
+    {fe fc xe xc rw re rc sw se sc : Bool} {fl al : F64} {fB : ObjId} {dB : FuncData} {cur : F64}
+    {bdO : Binding} {fO : ObjId} {bdOb : BuiltinData}
+    {fH fEU fGR fS fT : ObjId} {dH dEU dGR : FuncData} {bdH bdA bdI bdL bdN bdEU bdGR bdS bdT : Binding}
+    {A R Root : ObjId} {L c : F64} {lw le lc ow oe oc rw' re' rc' tw te tc nw ne nc : Bool} {v0 v1 v2 v3 : Value}
+    {e0 e1 e2 e3 c0 c1 c2 c3 : Bool} {fpS : Footprint} {dS dT : FuncData} {P : State → σ → Prop} {Rs : State → σ → Prop}
+    (hlt : fo < s.heap.size) (hk : (s.objEntry fo).kind = .func d) (hf : 200 ≤ s.fuel)
+    (hcode : d.code = DSSIGen.dispatchSetStateInternal_func) (hcls : d.isClassCtor = false)
+    (hmode : d.thisMode = .strict)
+    (hG : d.env < s.envs.size) (hGe : Scope.declLike? (s.envEntry d.env) = some (bG, oG))
+    (hGI : bG[JSStr.ofString "isRenderPhaseUpdate"]? = some bdRP) (hGIv : bdRP.value = some (.obj fI))
+    (hI : fI < s.heap.size) (hIk : (s.objEntry fI).kind = .func dI)
+    (hIcode : dI.code = IRPUGen.isRenderPhaseUpdate_func) (hIcls : dI.isClassCtor = false)
+    (hImode : dI.thisMode = .strict) (hIenv : dI.env = d.env)
+    (hGC : bG[JSStr.ofString "currentlyRenderingFiber"]? = some bdC) (hGCv : bdC.value = some .null)
+    (hF : F < s.heap.size) (hFk : (s.objEntry F).kind.isPlain = true)
+    (hFa : (s.objEntry F).props.get? (.str "alternate") = some (.data (.obj Alt) aw ae ac))
+    -- (a fiber of the pair still has a lane: the eager state is not computed)
+    (hFl : (s.objEntry F).props.get? (.str "lanes") = some (.data (.num fl) true fe fc))
+    (hX : Alt < s.heap.size) (hXk : (s.objEntry Alt).kind.isPlain = true)
+    (hXl : (s.objEntry Alt).props.get? (.str "lanes") = some (.data (.num al) true xe xc))
+    (hLanes : (fl = (F64.fin false 0 (-1074)) ∧ al = (F64.fin false 0 (-1074))) ∨ isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num fl) = false ∨
+      (fl = (F64.fin false 0 (-1074)) ∧ isStrictlyEqual (.num (F64.fin false 0 (-1074))) (.num al) = false))
+    (hQ : Q < s.heap.size) (hQk : (s.objEntry Q).kind.isPlain = true)
+    (hQr : (s.objEntry Q).props.get? (.str "lastRenderedReducer") = some (.data (.obj fB) rw re rc))
+    (hQs : (s.objEntry Q).props.get? (.str "lastRenderedState") = some (.data (.num cur) sw se sc))
+    (hB : fB < s.heap.size) (hBk : (s.objEntry fB).kind = .func dB)
+    (hBcode : dB.code = BSRGen.basicStateReducer_func) (hBcls : dB.isClassCtor = false)
+    (hBmode : dB.thisMode = .strict) (hA : ∀ o, a ≠ .obj o)
+    -- (`objectIs` is the built-in `Object.is`; the new state differs from the current one)
+    (hGO : bG[JSStr.ofString "objectIs"]? = some bdO) (hGOv : bdO.value = some (.obj fO))
+    (hO : fO < s.heap.size) (hOk : (s.objEntry fO).kind = .builtin bdOb)
+    (hOtab : eng.builtins[bdOb.id]? = some objectIs) (hneq : sameValue a (.num cur) = false)
+    -- (`enqueueConcurrentHookUpdate` and what it reads: `ReactEnqueueHook.call_spec`'s premises)
+    (hGH : bG[JSStr.ofString "enqueueConcurrentHookUpdate"]? = some bdH) (hGHv : bdH.value = some (.obj fH))
+    (hH : fH < s.heap.size) (hHk : (s.objEntry fH).kind = .func dH)
+    (hHcode : dH.code = ECHUGen.enqueueConcurrentHookUpdate_func) (hHcls : dH.isClassCtor = false)
+    (hHmode : dH.thisMode = .strict) (hHenv : dH.env = d.env)
+    (hGEU : bG[JSStr.ofString "enqueueUpdate$1"]? = some bdEU) (hGEUv : bdEU.value = some (.obj fEU))
+    (hGGR : bG[JSStr.ofString "getRootForUpdatedFiber"]? = some bdGR) (hGGRv : bdGR.value = some (.obj fGR))
+    (hEU : fEU < s.heap.size) (hEUk : (s.objEntry fEU).kind = .func dEU)
+    (hEUcode : dEU.code = EUGen.fn0_func) (hEUcls : dEU.isClassCtor = false) (hEUmode : dEU.thisMode = .strict)
+    (hEUenv : dEU.env = d.env)
+    (hGA : bG[JSStr.ofString "concurrentQueues"]? = some bdA) (hGAv : bdA.value = some (.obj A))
+    (hGQI : bG[JSStr.ofString "concurrentQueuesIndex"]? = some bdI)
+    (hGQIv : bdI.value = some (.num (F64.fin false 0 (-1074)))) (hGQIm : bdI.mutable = true)
+    (hGL : bG[JSStr.ofString "concurrentlyUpdatedLanes"]? = some bdL) (hGLv : bdL.value = some (.num c))
+    (hGLm : bdL.mutable = true)
+    (hA' : A < s.heap.size) (hAk : (s.objEntry A).kind = .array)
+    (hA0 : (s.objEntry A).props.get? (.str "0") = some (.data v0 true e0 c0))
+    (hA1 : (s.objEntry A).props.get? (.str "1") = some (.data v1 true e1 c1))
+    (hA2 : (s.objEntry A).props.get? (.str "2") = some (.data v2 true e2 c2))
+    (hA3 : (s.objEntry A).props.get? (.str "3") = some (.data v3 true e3 c3))
+    (hAL : (s.objEntry A).props.get? (.str "length") = some (.data (.num L) lw le lc))
+    (hL4 : 4 ≤ (Conv.toNat? L).getD 0) (hFA : F ≠ A) (hXA : Alt ≠ A) (hXF : Alt ≠ F)
+    (hGRo : fGR < s.heap.size) (hGRk : (s.objEntry fGR).kind = .func dGR)
+    (hGRcode : dGR.code = GRFGen.getRootForUpdatedFiber_func) (hGRcls : dGR.isClassCtor = false)
+    (hGRmode : dGR.thisMode = .strict) (hGRenv : dGR.env = d.env) (hGRA : fGR ≠ A) (hGRF : fGR ≠ F)
+    (hGRX : fGR ≠ Alt)
+    (hGN : bG[JSStr.ofString "nestedUpdateCount"]? = some bdN)
+    (hGNv : bdN.value = some (.num (F64.fin false 0 (-1074))))
+    (hFr : (s.objEntry F).props.get? (.str "return") = some (.data (.obj R) ow oe oc))
+    (hR : R < s.heap.size) (hRk : (s.objEntry R).kind.isPlain = true) (hRA : R ≠ A) (hRF : R ≠ F) (hRX : R ≠ Alt)
+    (hRr : (s.objEntry R).props.get? (.str "return") = some (.data .null rw' re' rc'))
+    (hRt : (s.objEntry R).props.get? (.str "tag") = some (.data (.num (F64.fin false 6755399441055744 (-51))) tw te tc))
+    (hRs : (s.objEntry R).props.get? (.str "stateNode") = some (.data (.obj Root) nw ne nc))
+    -- (`scheduleUpdateOnFiber` and `entangleTransitionUpdate`: hypotheses, from any state framed from the start;
+    -- the first leaves this function's record and the module's `entangleTransitionUpdate` alone)
+    (hGS : bG[JSStr.ofString "scheduleUpdateOnFiber"]? = some bdS) (hGSv : bdS.value = some (.obj fS))
+    (hGT : bG[JSStr.ofString "entangleTransitionUpdate"]? = some bdT) (hGTv : bdT.value = some (.obj fT))
+    (hSo : fS < s.heap.size) (hSk : (s.objEntry fS).kind = .func dS) (hTo : fT < s.heap.size)
+    (hTk : (s.objEntry fT).kind = .func dT)
+    (hSA : fS ≠ A) (hSF : fS ≠ F) (hSX : fS ≠ Alt) (hTA : fT ≠ A) (hTF : fT ≠ F) (hTX : fT ≠ Alt)
+    (hSpec : ∀ w h1, Frame ⟨[(d.env, "concurrentQueuesIndex"), (d.env, "concurrentlyUpdatedLanes")],
+        [(A, .str "0"), (A, .str "1"), (A, .str "2"), (A, .str "3"), (F, .str "lanes"), (Alt, .str "lanes")], false⟩ s w →
+      s.fuel ≤ w.fuel + 60 →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fS) .undefined #[.obj Root, .obj F, .num p]) w fun _ w' h' =>
+        Frame fpS w w' ∧ w.fuel ≤ w'.fuel + 30 ∧ P w' h')
+    (hSfpE : fpS.binds.all (fun q => q.1 != s.envs.size) = true)
+    (hSfpG : (d.env, JSStr.ofString "entangleTransitionUpdate") ∉ fpS.binds)
+    (hSfpT : fpS.props.all (fun q => q.1 != fT) = true)
+    (hTspec : ∀ w h1, P w h1 → 10 ≤ w.fuel →
+      WP eng answer (n + 2) h1 (callImpl eng (.obj fT) .undefined #[.obj Root, .obj Q, .num p]) w fun _ w' h' =>
+        Rs (w'.restore s) h') :
+    WP eng answer (n + 3) h (callImpl eng (.obj fo) t #[.obj F, .obj Q, a, .num p]) s fun v w h' =>
+      v = .bool true ∧ Rs w h' := by
+  rcases hLanes with ⟨rfl, rfl⟩ | hz | ⟨rfl, hz⟩
+  · exact call_spec (hlt := hlt) (hk := hk) (hf := hf) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGI := hGI) (hGIv := hGIv) (hI := hI) (hIk := hIk) (hIcode := hIcode) (hIcls := hIcls) (hImode := hImode) (hIenv := hIenv) (hGC := hGC) (hGCv := hGCv) (hF := hF) (hFk := hFk) (hFa := hFa) (hFl := hFl) (hX := hX) (hXk := hXk) (hXl := hXl) (hQ := hQ) (hQk := hQk) (hQr := hQr) (hQs := hQs) (hB := hB) (hBk := hBk) (hBcode := hBcode) (hBcls := hBcls) (hBmode := hBmode) (hA := hA) (hGO := hGO) (hGOv := hGOv) (hO := hO) (hOk := hOk) (hOtab := hOtab) (hneq := hneq) (hGH := hGH) (hGHv := hGHv) (hH := hH) (hHk := hHk) (hHcode := hHcode) (hHcls := hHcls) (hHmode := hHmode) (hHenv := hHenv) (hGEU := hGEU) (hGEUv := hGEUv) (hGGR := hGGR) (hGGRv := hGGRv) (hEU := hEU) (hEUk := hEUk) (hEUcode := hEUcode) (hEUcls := hEUcls) (hEUmode := hEUmode) (hEUenv := hEUenv) (hGA := hGA) (hGAv := hGAv) (hGQI := hGQI) (hGQIv := hGQIv) (hGQIm := hGQIm) (hGL := hGL) (hGLv := hGLv) (hGLm := hGLm) (hA' := hA') (hAk := hAk) (hA0 := hA0) (hA1 := hA1) (hA2 := hA2) (hA3 := hA3) (hAL := hAL) (hL4 := hL4) (hFA := hFA) (hXA := hXA) (hXF := hXF) (hGRo := hGRo) (hGRk := hGRk) (hGRcode := hGRcode) (hGRcls := hGRcls) (hGRmode := hGRmode) (hGRenv := hGRenv) (hGRA := hGRA) (hGRF := hGRF) (hGRX := hGRX) (hGN := hGN) (hGNv := hGNv) (hFr := hFr) (hR := hR) (hRk := hRk) (hRA := hRA) (hRF := hRF) (hRX := hRX) (hRr := hRr) (hRt := hRt) (hRs := hRs) (hGS := hGS) (hGSv := hGSv) (hGT := hGT) (hGTv := hGTv) (hSo := hSo) (hSk := hSk) (hTo := hTo) (hTk := hTk) (hSA := hSA) (hSF := hSF) (hSX := hSX) (hTA := hTA) (hTF := hTF) (hTX := hTX) (hSpec := hSpec) (hSfpE := hSfpE) (hSfpG := hSfpG) (hSfpT := hSfpT) (hTspec := hTspec)
+  · exact call_spec_staleF (hlt := hlt) (hk := hk) (hf := hf) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGI := hGI) (hGIv := hGIv) (hI := hI) (hIk := hIk) (hIcode := hIcode) (hIcls := hIcls) (hImode := hImode) (hIenv := hIenv) (hGC := hGC) (hGCv := hGCv) (hF := hF) (hFk := hFk) (hFa := hFa) (hFl := hFl) (hX := hX) (hXk := hXk) (hXl := hXl) (hz := hz) (hQ := hQ) (hQk := hQk) (hQr := hQr) (hQs := hQs) (hB := hB) (hBk := hBk) (hBcode := hBcode) (hBcls := hBcls) (hBmode := hBmode) (hA := hA) (hGO := hGO) (hGOv := hGOv) (hO := hO) (hOk := hOk) (hOtab := hOtab) (hneq := hneq) (hGH := hGH) (hGHv := hGHv) (hH := hH) (hHk := hHk) (hHcode := hHcode) (hHcls := hHcls) (hHmode := hHmode) (hHenv := hHenv) (hGEU := hGEU) (hGEUv := hGEUv) (hGGR := hGGR) (hGGRv := hGGRv) (hEU := hEU) (hEUk := hEUk) (hEUcode := hEUcode) (hEUcls := hEUcls) (hEUmode := hEUmode) (hEUenv := hEUenv) (hGA := hGA) (hGAv := hGAv) (hGQI := hGQI) (hGQIv := hGQIv) (hGQIm := hGQIm) (hGL := hGL) (hGLv := hGLv) (hGLm := hGLm) (hA' := hA') (hAk := hAk) (hA0 := hA0) (hA1 := hA1) (hA2 := hA2) (hA3 := hA3) (hAL := hAL) (hL4 := hL4) (hFA := hFA) (hXA := hXA) (hXF := hXF) (hGRo := hGRo) (hGRk := hGRk) (hGRcode := hGRcode) (hGRcls := hGRcls) (hGRmode := hGRmode) (hGRenv := hGRenv) (hGRA := hGRA) (hGRF := hGRF) (hGRX := hGRX) (hGN := hGN) (hGNv := hGNv) (hFr := hFr) (hR := hR) (hRk := hRk) (hRA := hRA) (hRF := hRF) (hRX := hRX) (hRr := hRr) (hRt := hRt) (hRs := hRs) (hGS := hGS) (hGSv := hGSv) (hGT := hGT) (hGTv := hGTv) (hSo := hSo) (hSk := hSk) (hTo := hTo) (hTk := hTk) (hSA := hSA) (hSF := hSF) (hSX := hSX) (hTA := hTA) (hTF := hTF) (hTX := hTX) (hSpec := hSpec) (hSfpE := hSfpE) (hSfpG := hSfpG) (hSfpT := hSfpT) (hTspec := hTspec)
+  · exact call_spec_staleA (hlt := hlt) (hk := hk) (hf := hf) (hcode := hcode) (hcls := hcls) (hmode := hmode) (hG := hG) (hGe := hGe) (hGI := hGI) (hGIv := hGIv) (hI := hI) (hIk := hIk) (hIcode := hIcode) (hIcls := hIcls) (hImode := hImode) (hIenv := hIenv) (hGC := hGC) (hGCv := hGCv) (hF := hF) (hFk := hFk) (hFa := hFa) (hFl := hFl) (hX := hX) (hXk := hXk) (hXl := hXl) (hz := hz) (hQ := hQ) (hQk := hQk) (hQr := hQr) (hQs := hQs) (hB := hB) (hBk := hBk) (hBcode := hBcode) (hBcls := hBcls) (hBmode := hBmode) (hA := hA) (hGO := hGO) (hGOv := hGOv) (hO := hO) (hOk := hOk) (hOtab := hOtab) (hneq := hneq) (hGH := hGH) (hGHv := hGHv) (hH := hH) (hHk := hHk) (hHcode := hHcode) (hHcls := hHcls) (hHmode := hHmode) (hHenv := hHenv) (hGEU := hGEU) (hGEUv := hGEUv) (hGGR := hGGR) (hGGRv := hGGRv) (hEU := hEU) (hEUk := hEUk) (hEUcode := hEUcode) (hEUcls := hEUcls) (hEUmode := hEUmode) (hEUenv := hEUenv) (hGA := hGA) (hGAv := hGAv) (hGQI := hGQI) (hGQIv := hGQIv) (hGQIm := hGQIm) (hGL := hGL) (hGLv := hGLv) (hGLm := hGLm) (hA' := hA') (hAk := hAk) (hA0 := hA0) (hA1 := hA1) (hA2 := hA2) (hA3 := hA3) (hAL := hAL) (hL4 := hL4) (hFA := hFA) (hXA := hXA) (hXF := hXF) (hGRo := hGRo) (hGRk := hGRk) (hGRcode := hGRcode) (hGRcls := hGRcls) (hGRmode := hGRmode) (hGRenv := hGRenv) (hGRA := hGRA) (hGRF := hGRF) (hGRX := hGRX) (hGN := hGN) (hGNv := hGNv) (hFr := hFr) (hR := hR) (hRk := hRk) (hRA := hRA) (hRF := hRF) (hRX := hRX) (hRr := hRr) (hRt := hRt) (hRs := hRs) (hGS := hGS) (hGSv := hGSv) (hGT := hGT) (hGTv := hGTv) (hSo := hSo) (hSk := hSk) (hTo := hTo) (hTk := hTk) (hSA := hSA) (hSF := hSF) (hSX := hSX) (hTA := hTA) (hTF := hTF) (hTX := hTX) (hSpec := hSpec) (hSfpE := hSfpE) (hSfpG := hSfpG) (hSfpT := hSfpT) (hTspec := hTspec)
+
 end
 
 end ReactDSSI
