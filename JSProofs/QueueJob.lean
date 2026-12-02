@@ -1,10 +1,11 @@
-import JSProofs.ReactClickFacts
+import JSProofs.Calls2
+import JSProofs.Frame
 
 /-!
-# A host function that queues a job (zippy docs/react-proofs.md)
+# A host function that queues a job
 
 `queueMicrotask(c)` as a built-in: if its function, given a callable `c`, returns `undefined` having appended the job
-`c()` and changed nothing else (`QueuesJob`), its call satisfies `ReactClick.click`'s hypothesis about the host. Zippy
+`c()` and changed nothing else (`QueuesJob`), its call satisfies the hypothesis about the host of react-proofs' `ReactClick.click`. Telescope
 proves its binding (`LeanBindings.opFn` with `queueMicrotask`'s slots) is such a function.
 -/
 
