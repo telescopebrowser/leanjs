@@ -224,13 +224,44 @@ theorem onlyAt_insert {ks : List JSStr} {m m' : Std.HashMap JSStr Binding} {k : 
     simp only [beq_eq_false_iff_ne]; exact fun e => hx (e ▸ hk)
   rw [Std.HashMap.getElem?_insert, hkx]; exact h x hx
 
+/-- `m'` keeps `m`'s assignable bindings assignable. -/
+def MapKeepsOK (m m' : Std.HashMap JSStr Binding) : Prop :=
+  ∀ (x : JSStr) (bd : Binding), m[x]? = some bd → bd.mutable = true → bd.value.isSome = true →
+    ∃ bd' : Binding, m'[x]? = some bd' ∧ bd'.mutable = true ∧ bd'.value.isSome = true
+
+theorem mapKeepsOK_refl (m : Std.HashMap JSStr Binding) : MapKeepsOK m m := fun _ bd h h1 h2 => ⟨bd, h, h1, h2⟩
+
+theorem mapKeepsOK_modify {m m' : Std.HashMap JSStr Binding} (k : JSStr) {f : Binding → Binding} (hf : KeepsOK f)
+    (h : MapKeepsOK m m') : MapKeepsOK m (m'.modify k f) := by
+  intro x bd hx h1 h2
+  obtain ⟨bd', hb', m1, m2⟩ := h x bd hx h1 h2
+  rw [Std.HashMap.getElem?_modify]
+  by_cases hkx : k = x
+  · subst hkx; obtain ⟨a, b⟩ := hf bd' m1 m2; exact ⟨f bd', by simp [hb'], a, b⟩
+  · exact ⟨bd', by simp [hkx, hb'], m1, m2⟩
+
+theorem mapKeepsOK_insert {m m' : Std.HashMap JSStr Binding} (k : JSStr) {b : Binding}
+    (hb : (b.mutable = true ∧ b.value.isSome = true) ∨ m[k]? = none) (h : MapKeepsOK m m') :
+    MapKeepsOK m (m'.insert k b) := by
+  intro x bd hx h1 h2
+  rw [Std.HashMap.getElem?_insert]
+  by_cases hkx : k = x
+  · subst hkx
+    rcases hb with hb | hb
+    · exact ⟨b, by simp, hb.1, hb.2⟩
+    · rw [hb] at hx; cases hx
+  · obtain ⟨bd', hb', m1, m2⟩ := h x bd hx h1 h2
+    exact ⟨bd', by simp [hkx, hb'], m1, m2⟩
+
 /-- **A function record rewritten at names in the footprint** (a call's locals, several writes at once). -/
 theorem frame_setEnv_func_onlyAt {fp : Footprint} {s u : State} {e : EnvId} (hF : Frame fp s u) (he : e < s.envs.size)
     {bm bm' : Std.HashMap JSStr Binding} {o : Option EnvId} {ts : ThisStatus} {tv : Value} {fo : ObjId} {nt : Value}
     (hent : u.envEntry e = .func bm o ts tv fo nt) (k0 : JSStr) (ks : List JSStr) (hks : ∀ x ∈ k0 :: ks, (e, x) ∈ fp.binds)
-    (hm : OnlyAt (k0 :: ks) bm bm') : Frame fp s (u.setEnv e (.func bm' o ts tv fo nt)) := by
+    (hm : OnlyAt (k0 :: ks) bm bm') (hok : MapKeepsOK bm bm') :
+    Frame fp s (u.setEnv e (.func bm' o ts tv fo nt)) := by
   have heu : e < u.envs.size := Nat.lt_of_lt_of_le he hF.envs_le
   refine {
+    binds_ok := fun i y hi h => ?_
     envs_le := by simpa using hF.envs_le
     heap_le := by simpa [State.setEnv] using hF.heap_le
     env_agree := fun i hi => ?_
@@ -265,6 +296,16 @@ theorem frame_setEnv_func_onlyAt {fp : Footprint} {s u : State} {e : EnvId} (hF 
   · by_cases hei : e = i
     · subst hei; exact absurd (hks k0 List.mem_cons_self) (hn k0)
     · rw [setEnv_envEntry_ne _ _ _ _ hei]; exact hF.env_eq i hi hn
+  · by_cases hei : e = i
+    · subst hei
+      rw [State.setEnv_envEntry_self _ _ _ heu]
+      obtain ⟨bs, o', bd, hd', hb, h1, h2⟩ := hF.binds_ok e y hi h
+      rw [hent] at hd'
+      simp only [Scope.declLike?, Option.some.injEq, Prod.mk.injEq] at hd'
+      obtain ⟨rfl, rfl⟩ := hd'
+      obtain ⟨bd', hb', m1, m2⟩ := hok y bd hb h1 h2
+      exact ⟨bm', o, bd', rfl, hb', m1, m2⟩
+    · rw [setEnv_envEntry_ne _ _ _ _ hei]; exact hF.binds_ok i y hi h
 
 end Logic
 
@@ -377,6 +418,7 @@ theorem frame_drop {fp fp' : Footprint} {s w : State} (hF : Frame fp s w)
   jobs_prefix := hF.jobs_prefix
   jobs_eq h' := hF.jobs_eq (hj h')
   jobHead_eq := hF.jobHead_eq
+  binds_ok := hF.binds_ok
 end Logic
 
 namespace Logic

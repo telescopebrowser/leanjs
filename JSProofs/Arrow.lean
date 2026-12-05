@@ -100,6 +100,8 @@ theorem frame_arrowCallState {fp : Footprint} {s u : State} (hF : Frame fp s u) 
   jobs_prefix := by simpa [arrowCallState, arrowCallEntry, State.setEnv] using hF.jobs_prefix
   jobs_eq hj := by simpa [arrowCallState, arrowCallEntry, State.setEnv] using hF.jobs_eq hj
   jobHead_eq := by simpa [arrowCallState, arrowCallEntry, State.setEnv] using hF.jobHead_eq
+  binds_ok i x hi h := by
+    rw [arrowCallState_envEntry_lt _ _ _ _ _ (Nat.lt_of_lt_of_le hi hF.envs_le)]; exact hF.binds_ok i x hi h
 
 /-- **The [[Call]] of an arrow function with an expression body** (strict, `Simple`, not async, not a generator),
 for any `this` and arguments: its expression from `arrowCallState`, the caller's realm and script restored after. -/

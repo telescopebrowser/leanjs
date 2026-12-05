@@ -115,6 +115,32 @@ def record (e : EnvId) (oG : Option EnvId) : Fact :=
       obtain ⟨bw, hdw, -⟩ := declLike_frame hF hl hd
       exact ⟨envs_frame hF hl, bw, hdw⟩⟩
 
+/-- Record `e` (outer `oG`) has an assignable binding `x` (mutable, initialized): every frame keeps that
+(`Frame.binds_ok`), whatever its footprint. -/
+def bindOK (e : EnvId) (oG : Option EnvId) (x : JSStr) : Fact :=
+  ⟨.record e, fun s => e < s.envs.size ∧ ∃ bs bd, Scope.declLike? (s.envEntry e) = some (bs, oG) ∧
+      bs[x]? = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true,
+    fun _ _ _ hF _ ⟨hl, bs, bd, hd, hb, hm, hv⟩ => by
+      obtain ⟨bw, hdw, -⟩ := declLike_frame hF hl hd
+      obtain ⟨bs', o', bd', hd', hb', m1, m2⟩ := hF.binds_ok _ x hl ⟨bs, oG, bd, hd, hb, hm, hv⟩
+      rw [hdw] at hd'
+      simp only [Option.some.injEq, Prod.mk.injEq] at hd'
+      obtain ⟨rfl, rfl⟩ := hd'
+      exact ⟨envs_frame hF hl, bw, bd', hdw, hb', m1, m2⟩⟩
+
+/-- An assignable binding, as a binding fact. -/
+theorem bindOK_bind {e : EnvId} {oG : Option EnvId} {x : JSStr} {s : State} (h : (bindOK e oG x).holds s) :
+    ∃ bd : Binding, (bind e oG x (fun b => b = some bd)).holds s ∧ bd.mutable = true ∧ bd.value.isSome = true := by
+  obtain ⟨hl, bs, bd, hd, hb, hm, hv⟩ := h
+  exact ⟨bd, ⟨hl, bs, hd, hb⟩, hm, hv⟩
+
+/-- A binding fact with its binding assignable: the binding is. -/
+theorem bindOK_of_bind {e : EnvId} {oG : Option EnvId} {x : JSStr} {s : State} {bd : Binding}
+    (h : (bind e oG x (fun b => b = some bd)).holds s) (hm : bd.mutable = true) (hv : bd.value.isSome = true) :
+    (bindOK e oG x).holds s := by
+  obtain ⟨hl, bs, hd, hb⟩ := h
+  exact ⟨hl, bs, bd, hd, hb, hm, hv⟩
+
 /-- Record `e` is a declarative or function record whose bindings are exactly `bs` (outer `oG`). -/
 def recordIs (e : EnvId) (bs : HashMap JSStr Binding) (oG : Option EnvId) : Fact :=
   ⟨.recordAll e, fun s => e < s.envs.size ∧ Scope.declLike? (s.envEntry e) = some (bs, oG),

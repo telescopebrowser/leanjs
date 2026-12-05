@@ -125,7 +125,7 @@ solved first (it fixes the old map), then the names in between read off the new 
 elab "frame_func_onlyAt" "[" facts:Lean.Parser.Tactic.simpArg,* "]" : tactic => do
   let factsArr : Syntax.TSepArray [`Lean.Parser.Tactic.simpStar, `Lean.Parser.Tactic.simpErase,
       `Lean.Parser.Tactic.simpLemma] "," := ⟨facts.elemsAndSeps⟩
-  evalTactic (← `(tactic| refine frame_setEnv_func_onlyAt (bm := ?fbm) ?_ (he := ?fs1) (hent := ?fs2) ?fk0 ?fks (hks := ?fs3) (hm := ?fs4)))
+  evalTactic (← `(tactic| refine frame_setEnv_func_onlyAt (bm := ?fbm) ?_ (he := ?fs1) (hent := ?fs2) ?fk0 ?fks (hks := ?fs3) (hm := ?fs4) (hok := ?fs5)))
   evalTactic (← `(tactic| case fs2 => first | with_reducible rfl | (js_norm [$factsArr,*]; try with_reducible rfl)))
   let gs ← getGoals
   let some g4 ← gs.findM? (fun g => return (← g.getTag).eraseMacroScopes == `fs4) | throwError "frame_func_onlyAt: no OnlyAt goal"
@@ -149,6 +149,10 @@ elab "frame_func_onlyAt" "[" facts:Lean.Parser.Tactic.simpArg,* "]" : tactic => 
     | with_reducible exact onlyAt_refl _ _
     | (with_reducible refine onlyAt_modify ?mk _ ?_); (case mk => simp)
     | (with_reducible refine onlyAt_insert ?mk _ ?_); (case mk => simp))))
+  evalTactic (← `(tactic| case fs5 => repeat' (first
+    | with_reducible exact mapKeepsOK_refl _
+    | (with_reducible refine mapKeepsOK_modify _ ?mk ?_); (case mk => intro _ h1 h2; simp_all)
+    | (with_reducible refine mapKeepsOK_insert _ ?mk ?_); (case mk => first | (left; simp) | (right; simp [$factsArr,*])))))
   evalTactic (← `(tactic| case fs1 => simp [$factsArr,*]))
 
 /-- `Env.func (m.modify x f) o …` ↦ `Env.func m o …` (the write before the last one to a function record). -/

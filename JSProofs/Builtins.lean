@@ -26,6 +26,7 @@ theorem frame_same {fp : Footprint} {s w : State} (he : w.envs = s.envs) (hh : w
   jobs_prefix := ⟨#[], by simp [hj]⟩
   jobs_eq _ := hj
   jobHead_eq := hjh
+  binds_ok e x _ h := by simp only [State.envEntry, he]; exact h
 
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}

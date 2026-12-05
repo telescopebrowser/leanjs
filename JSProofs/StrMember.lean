@@ -125,6 +125,7 @@ theorem frame_push {fp : Footprint} (st : State) (W : Obj) : Frame fp st (st.wit
   jobs_prefix := ⟨#[], by simp [State.withHeap]⟩
   jobs_eq _ := by simp [State.withHeap]
   jobHead_eq := by simp [State.withHeap]
+  binds_ok _ _ _ h := by simpa [State.envEntry, State.withHeap] using h
 
 section
 variable {eng : Engine} {σ : Type} {answer : HostAnswer σ}

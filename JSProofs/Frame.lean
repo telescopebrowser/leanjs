@@ -52,6 +52,15 @@ theorem withBindings_const_map (es : Env) (a : HashMap JSStr Binding) (f : HashM
 def ObjAgree (P : PropKey → Prop) (ow os : Obj) : Prop :=
   ow.kind = os.kind ∧ ow.proto = os.proto ∧ ow.extensible = os.extensible ∧ ∀ k, ¬ P k → ow.props.get? k = os.props.get? k
 
+/-- A binding that can be assigned: the record's, mutable, initialized. -/
+def BindOK (ev : Env) (x : JSStr) : Prop :=
+  ∃ bs o bd, Scope.declLike? ev = some (bs, o) ∧ bs[x]? = some bd ∧ bd.mutable = true ∧ bd.value.isSome = true
+
+/-- A binding write that keeps an assignable binding assignable (every write the engine makes:
+`{ bd with value := some v }`). -/
+def KeepsOK (f : Binding → Binding) : Prop :=
+  ∀ b : Binding, b.mutable = true → b.value.isSome = true → (f b).mutable = true ∧ (f b).value.isSome = true
+
 /-- **The frame**: from `s` to `w`, only `fp` changed among what existed in `s`; a record or object with nothing in
 the footprint is exactly as it was. -/
 structure Frame (fp : Footprint) (s w : State) : Prop where
@@ -69,6 +78,8 @@ structure Frame (fp : Footprint) (s w : State) : Prop where
   jobs_eq : fp.jobs = false → w.jobs = s.jobs
   /-- The queue's head is the driver's: calls never move it. -/
   jobHead_eq : w.jobHead = s.jobHead
+  /-- An existing assignable binding stays assignable (in or out of the footprint): writes only set values. -/
+  binds_ok : ∀ e x, e < s.envs.size → BindOK (s.envEntry e) x → BindOK (w.envEntry e) x
 
 /-! ## Composition -/
 
@@ -112,7 +123,7 @@ theorem objAgree_trans {P R : PropKey → Prop} {a b c : Obj} (h1 : ObjAgree P b
 
 theorem frame_refl (fp : Footprint) (s : State) : Frame fp s s :=
   ⟨Nat.le_refl _, Nat.le_refl _, fun _ _ => envAgree_refl _ _, fun _ _ => objAgree_refl _ _, fun _ _ _ => rfl,
-    fun _ _ _ => rfl, rfl, ⟨#[], by simp⟩, fun _ => rfl, rfl⟩
+    fun _ _ _ => rfl, rfl, ⟨#[], by simp⟩, fun _ => rfl, rfl, fun _ _ _ h => h⟩
 
 /-- **Frames compose**: the footprints' union. -/
 theorem frame_trans {fp1 fp2 : Footprint} {s u w : State} (h1 : Frame fp1 s u) (h2 : Frame fp2 u w) :
@@ -140,6 +151,7 @@ theorem frame_trans {fp1 fp2 : Footprint} {s u w : State} (h1 : Frame fp1 s u) (
     simp only [Footprint.union, Bool.or_eq_false_iff] at hj
     rw [h2.jobs_eq hj.2, h1.jobs_eq hj.1]
   jobHead_eq := h2.jobHead_eq.trans h1.jobHead_eq
+  binds_ok e x he h := h2.binds_ok e x (Nat.lt_of_lt_of_le he h1.envs_le) (h1.binds_ok e x he h)
 
 theorem frame_mono {fp fp' : Footprint} {s w : State} (h : Frame fp s w)
     (hb : ∀ p, p ∈ fp.binds → p ∈ fp'.binds) (hp : ∀ p, p ∈ fp.props → p ∈ fp'.props)
@@ -155,6 +167,7 @@ theorem frame_mono {fp fp' : Footprint} {s w : State} (h : Frame fp s w)
   jobs_prefix := h.jobs_prefix
   jobs_eq h' := h.jobs_eq (hj h')
   jobHead_eq := h.jobHead_eq
+  binds_ok := h.binds_ok
 
 /-! ## Steps -/
 
@@ -175,14 +188,17 @@ theorem frame_setEnv_new (hF : Frame fp s u) {e : EnvId} (he : s.envs.size ≤ e
     realms_eq := by simpa [State.setEnv] using hF.realms_eq 
     jobs_prefix := by simpa [State.setEnv] using hF.jobs_prefix
     jobs_eq := fun hj => by simpa [State.setEnv] using hF.jobs_eq hj
-    jobHead_eq := by simpa [State.setEnv] using hF.jobHead_eq }
+    jobHead_eq := by simpa [State.setEnv] using hF.jobHead_eq
+    binds_ok := fun i x hi h => by rw [setEnv_envEntry_ne _ _ _ _ (hne i hi)]; exact hF.binds_ok i x hi h }
 
 /-- **A binding of an existing record** changes: its name joins the footprint. -/
 theorem frame_setEnv_bind (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size) {bm : HashMap JSStr Binding}
-    {o : Option EnvId} (hd : Scope.declLike? (u.envEntry e) = some (bm, o)) (x : JSStr) (f : Binding → Binding) :
+    {o : Option EnvId} (hd : Scope.declLike? (u.envEntry e) = some (bm, o)) (x : JSStr) (f : Binding → Binding)
+    (hf : KeepsOK f := by intro _ h1 h2; simp_all) :
     Frame ⟨(e, x) :: fp.binds, fp.props, fp.jobs⟩ s (u.setEnv e ((u.envEntry e).withBindings (·.modify x f))) := by
   have heu : e < u.envs.size := Nat.lt_of_lt_of_le he hF.envs_le
   refine {
+    binds_ok := fun i y hi h => ?_
     envs_le := by simpa using hF.envs_le
     heap_le := by simpa [State.setEnv] using hF.heap_le
     env_agree := fun i hi => ?_
@@ -220,6 +236,23 @@ theorem frame_setEnv_bind (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size)
     · subst hei; exact absurd List.mem_cons_self (hn x)
     · rw [setEnv_envEntry_ne _ _ _ _ hei]
       exact hF.env_eq i hi (fun y hy => hn y (List.mem_cons_of_mem _ hy))
+  · by_cases hei : e = i
+    · subst hei
+      rw [State.setEnv_envEntry_self _ _ _ heu]
+      obtain ⟨bs, o', bd, hd', hb, hm, hv⟩ := hF.binds_ok e y hi h
+      rw [hd] at hd'
+      simp only [Option.some.injEq, Prod.mk.injEq] at hd'
+      obtain ⟨rfl, rfl⟩ := hd'
+      refine ⟨bm.modify x f, o, ?_⟩
+      rw [declLike_withBindings hd, Std.HashMap.getElem?_modify, hb]
+      by_cases hxy : x = y
+      · subst hxy
+        obtain ⟨h1, h2⟩ := hf bd hm hv
+        exact ⟨f bd, rfl, by simp [hb], h1, h2⟩
+      · have : (x == y) = false := by simpa using hxy
+        exact ⟨bd, rfl, by simp [this], hm, hv⟩
+    · rw [setEnv_envEntry_ne _ _ _ _ hei]
+      exact hF.binds_ok i y hi h
 
 /-- An object that did not exist at the start may change freely. -/
 theorem frame_setProp_new (hF : Frame fp s u) {o : ObjId} (ho : s.heap.size ≤ o) (k : PropKey) (p : Property) :
@@ -235,7 +268,8 @@ theorem frame_setProp_new (hF : Frame fp s u) {o : ObjId} (ho : s.heap.size ≤ 
     realms_eq := by simpa [State.setProp] using hF.realms_eq 
     jobs_prefix := by simpa [State.setProp] using hF.jobs_prefix
     jobs_eq := fun hj => by simpa [State.setProp] using hF.jobs_eq hj
-    jobHead_eq := by simpa [State.setProp] using hF.jobHead_eq }
+    jobHead_eq := by simpa [State.setProp] using hF.jobHead_eq
+    binds_ok := fun i x hi h => by simpa using hF.binds_ok i x hi h }
 
 /-- **A property of an existing object** changes: the key joins the footprint. -/
 theorem frame_setProp_prop (hF : Frame fp s u) {o : ObjId} (ho : o < s.heap.size) (k : PropKey) (p : Property) :
@@ -251,7 +285,8 @@ theorem frame_setProp_prop (hF : Frame fp s u) {o : ObjId} (ho : o < s.heap.size
     realms_eq := by simpa [State.setProp] using hF.realms_eq 
     jobs_prefix := by simpa [State.setProp] using hF.jobs_prefix
     jobs_eq := fun hj => by simpa [State.setProp] using hF.jobs_eq hj
-    jobHead_eq := by simpa [State.setProp] using hF.jobHead_eq }
+    jobHead_eq := by simpa [State.setProp] using hF.jobHead_eq
+    binds_ok := fun i x hi h => by simpa using hF.binds_ok i x hi h }
   · by_cases hoi : o = i
     · subst hoi
       rw [State.setProp_entry_self _ _ _ _ hou]
@@ -279,6 +314,7 @@ theorem frame_allocObj (hF : Frame fp s u) (ob : Obj) : Frame fp s (u.allocObj o
   jobs_prefix := by simpa [State.allocObj] using hF.jobs_prefix
   jobs_eq hj := by simpa [State.allocObj] using hF.jobs_eq hj
   jobHead_eq := by simpa [State.allocObj] using hF.jobHead_eq
+  binds_ok i x hi h := by simpa using hF.binds_ok i x hi h
 
 /-- A function's call: its record pushed and filled (`bodyState`). -/
 theorem frame_bodyState (hF : Frame fp s u) (fo : ObjId) (d : FuncData) (t : Value) (args : Array Value) :
@@ -295,11 +331,13 @@ theorem frame_bodyState (hF : Frame fp s u) (fo : ObjId) (d : FuncData) (t : Val
   jobs_prefix := by simpa [bodyState, entryState, State.setEnv] using hF.jobs_prefix
   jobs_eq hj := by simpa [bodyState, entryState, State.setEnv] using hF.jobs_eq hj
   jobHead_eq := by simpa [bodyState, entryState, State.setEnv] using hF.jobHead_eq
+  binds_ok i x hi h := by
+    rw [bodyState_envEntry_lt _ _ _ _ _ _ (Nat.lt_of_lt_of_le hi hF.envs_le)]; exact hF.binds_ok i x hi h
 
 /-- The caller's realm and script back. -/
 theorem frame_restore (hF : Frame fp s u) (c : State) : Frame fp s (u.restore c) :=
   ⟨hF.envs_le, hF.heap_le, hF.env_agree, hF.obj_agree, hF.env_eq, hF.obj_eq, hF.realms_eq, hF.jobs_prefix,
-    hF.jobs_eq, hF.jobHead_eq⟩
+    hF.jobs_eq, hF.jobHead_eq, hF.binds_ok⟩
 
 end
 
@@ -497,8 +535,9 @@ variable {fp : Footprint} {s u : State}
 /-- A binding of an existing declarative record, written: allowed if it is in the footprint. -/
 theorem frame_setEnv_decl_in (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size) {bm : Std.HashMap JSStr Binding}
     {o : Option EnvId} (hent : u.envEntry e = .decl bm o) {x : JSStr} (hin : (e, x) ∈ fp.binds)
-    (f : Binding → Binding) : Frame fp s (u.setEnv e (.decl (bm.modify x f) o)) := by
-  have h := frame_setEnv_bind hF he (bm := bm) (o := o) (by rw [hent]; rfl) x f
+    (f : Binding → Binding) (hf : KeepsOK f := by intro _ h1 h2; simp_all) :
+    Frame fp s (u.setEnv e (.decl (bm.modify x f) o)) := by
+  have h := frame_setEnv_bind hF he (bm := bm) (o := o) (by rw [hent]; rfl) x f hf
   rw [hent] at h
   exact frame_mono h (fun p hp => by
     rcases List.mem_cons.mp hp with rfl | hp
@@ -508,11 +547,11 @@ theorem frame_setEnv_decl_in (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.si
 /-- A binding of an existing record known by `declLike?`, written: allowed if it is in the footprint. -/
 theorem frame_setEnv_with_in (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size) {ev : Env}
     (hent : u.envEntry e = ev) (hd : (Scope.declLike? ev).isSome = true) {x : JSStr} (hin : (e, x) ∈ fp.binds)
-    (f : Binding → Binding) :
+    (f : Binding → Binding) (hf : KeepsOK f := by intro _ h1 h2; simp_all) :
     Frame fp s (u.setEnv e (ev.withBindings (·.modify x f))) := by
   subst hent
   obtain ⟨⟨bm, o⟩, hd⟩ := Option.isSome_iff_exists.mp hd
-  exact frame_mono (frame_setEnv_bind hF he hd x f) (fun p hp => by
+  exact frame_mono (frame_setEnv_bind hF he hd x f hf) (fun p hp => by
     rcases List.mem_cons.mp hp with rfl | hp
     · exact hin
     · exact hp) (fun _ hp => hp) id
@@ -521,9 +560,10 @@ theorem frame_setEnv_with_in (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.si
 footprint. -/
 theorem frame_setEnv_func_in (hF : Frame fp s u) {e : EnvId} (he : e < s.envs.size)
     {bm : Std.HashMap JSStr Binding} {o : Option EnvId} {ts : ThisStatus} {tv : Value} {fo : ObjId} {nt : Value}
-    (hent : u.envEntry e = .func bm o ts tv fo nt) {x : JSStr} (hin : (e, x) ∈ fp.binds) (f : Binding → Binding) :
+    (hent : u.envEntry e = .func bm o ts tv fo nt) {x : JSStr} (hin : (e, x) ∈ fp.binds) (f : Binding → Binding)
+    (hf : KeepsOK f := by intro _ h1 h2; simp_all) :
     Frame fp s (u.setEnv e (.func (bm.modify x f) o ts tv fo nt)) := by
-  have h := frame_setEnv_bind hF he (bm := bm) (o := o) (by rw [hent]; rfl) x f
+  have h := frame_setEnv_bind hF he (bm := bm) (o := o) (by rw [hent]; rfl) x f hf
   rw [hent] at h
   exact frame_mono h (fun p hp => by
     rcases List.mem_cons.mp hp with rfl | hp

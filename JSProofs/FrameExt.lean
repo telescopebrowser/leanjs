@@ -42,5 +42,6 @@ theorem frame_extend' {fp fp2 : Footprint} {s u w : State} (h1 : Frame fp s u) (
     exact ⟨j1 ++ j2, by rw [e2, e1, Array.append_assoc]⟩
   jobs_eq hj' := by rw [h2.jobs_eq (hj hj'), h1.jobs_eq hj']
   jobHead_eq := h2.jobHead_eq.trans h1.jobHead_eq
+  binds_ok e x he h := h2.binds_ok e x (Nat.lt_of_lt_of_le he h1.envs_le) (h1.binds_ok e x he h)
 
 end Logic

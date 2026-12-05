@@ -25,7 +25,7 @@ def _root_.ES.State.withFuel (s : State) (f : Nat) : State := { s with fuel := f
 
 theorem frame_withFuel {fp : Footprint} {s u : State} (hF : Frame fp s u) (f : Nat) : Frame fp s (u.withFuel f) :=
   ⟨hF.envs_le, hF.heap_le, hF.env_agree, hF.obj_agree, hF.env_eq, hF.obj_eq, hF.realms_eq, hF.jobs_prefix,
-    hF.jobs_eq, hF.jobHead_eq⟩
+    hF.jobs_eq, hF.jobHead_eq, hF.binds_ok⟩
 
 /-- One iteration of `for (…; test; ) body` whose declarations are `var`s (no per-iteration copies). -/
 def forStep (ctx : Ctx) (labels : Array JSStr) (test : Sem.CExpr) (body : Sem.CStmt) :
